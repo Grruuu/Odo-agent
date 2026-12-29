@@ -27,6 +27,8 @@ DEFAULTS = {
         # 代回时关掉的 Codex MCP / 插件（名字照 ~/.codex/config.toml 里写的）：用不到的关掉，省上下文
         "disable_mcp": [],
         "disable_plugins": [],
+        # 试装时只理这几个人（open_id）：别人发的消息、群里的消息都当没收到，不存、不回、不贴表情。空 = 谁都理
+        "only_from": [],
     },
     "privacy": {
         # 只计数、不摘正文的私聊：名字里含这些字，或 chat_id 等于其中一个（带教审计 teach-audit 用）
@@ -79,6 +81,7 @@ OWNER_NAME = CFG["owner"]["name"] or "主人"
 MOODS = {k: tuple(v) for k, v in (CFG["style"]["moods"] or {}).items()}
 PRIVATE_CHATS = tuple(str(x) for x in (CFG["privacy"].get("count_only") or ()))
 MOOD_GAP = int(float(CFG["style"].get("mood_cooldown_hours") or 0) * 3600)
+ONLY_FROM = tuple(str(x) for x in (CFG["runtime"].get("only_from") or ()))
 THREAD_PREFIX = f"{SLUG}--"      # 代回起的 Codex 对话名：<slug>--回复--某人
 SKILL_PREFIX = f"{SLUG}-"        # 已收录能力编译成的技能：.agents/skills/<slug>-<能力>/
 MODEL_PROXY = (os.environ.get("ODO_CODEX_PROXY") if "ODO_CODEX_PROXY" in os.environ else CFG["runtime"].get("model_proxy")) or ""

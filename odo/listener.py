@@ -14,7 +14,7 @@ import logging
 import os
 import threading
 
-from . import store
+from . import botconfig, store
 from .config import env
 
 log = logging.getLogger("odo.listener")
@@ -24,6 +24,11 @@ status = {"connected": False, "error": None}
 def _to_dict(obj):
     import lark_oapi as lark
     return json.loads(lark.JSON.marshal(obj))
+
+
+def _ignored(open_id, chat_type="p2p"):
+    """试装时只理 runtime.only_from 里的人：别人的、群里的一律不收"""
+    return bool(botconfig.ONLY_FROM) and (open_id not in botconfig.ONLY_FROM or chat_type != "p2p")
 
 
 def on_message(data):
@@ -39,7 +44,7 @@ def _on_message(data):
     m = ev.get("message") or {}
     sender = ev.get("sender") or {}
     sid = (sender.get("sender_id") or {}).get("open_id")
-    if not m.get("message_id") or not m.get("chat_id"):
+    if not m.get("message_id") or not m.get("chat_id") or _ignored(sid, m.get("chat_type")):
         return
     mentions = [{"key": x.get("key"), "id": (x.get("id") or {}).get("open_id"), "id_type": "open_id",
                  "name": x.get("name")} for x in m.get("mentions") or []]
@@ -142,6 +147,8 @@ def _reaction(data, deleted):
             op = ev.get("app_id")
         else:
             op = (ev.get("user_id") or {}).get("open_id")
+        if ev.get("operator_type") != "app" and _ignored(op):
+            return
         if ev.get("message_id") and emoji and op:
             store.set_reaction(ev["message_id"], emoji, ev.get("operator_type") or "user", op,
                                ev.get("action_time"), deleted)

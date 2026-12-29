@@ -97,7 +97,7 @@ def checks(fix=False, send_test=False):
         else:
             add(BAD, "后台服务", f"在跑，但长连接没连上：{ln.get('error') or '看 serve 日志'}（开放平台要选「长连接接收事件」并发版）")
     except OSError:
-        add(WARN if hub else BAD, "后台服务", "本机 127.0.0.1:8765 没响应：`python3 -m odo serve` 没在跑（双机模式下在服务器上跑，可忽略）")
+        add(WARN if hub else BAD, "后台服务", f"本机 127.0.0.1:{os.environ.get('ODO_PORT', '8765')} 没响应：`python3 -m odo serve` 没在跑（双机模式下在服务器上跑，可忽略）")
 
     # 4. Codex
     cx = codex_bin()

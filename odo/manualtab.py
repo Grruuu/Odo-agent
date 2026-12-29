@@ -15,7 +15,9 @@ _lock = threading.Lock()
 
 
 def ensure(chat_id, cl=None):
-    """返回 done 以前挂过 / wait 刚失败过 / already 顶部已有 / added / failed"""
+    """返回 off 没配说明书 / done 以前挂过 / wait 刚失败过 / already 顶部已有 / added / failed"""
+    if not MANUAL_URL:
+        return "off"
     key = f"manual_tab:{chat_id}"
     with _lock:  # 他连发几条，只挂一次
         m = store.get_meta(key) or {}
@@ -40,5 +42,5 @@ def ensure(chat_id, cl=None):
 
 
 def ensure_later(chat_id):
-    if not (store.get_meta(f"manual_tab:{chat_id}") or {}).get("ok"):
+    if MANUAL_URL and not (store.get_meta(f"manual_tab:{chat_id}") or {}).get("ok"):
         threading.Thread(target=ensure, args=(chat_id,), daemon=True).start()

@@ -2,6 +2,7 @@
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 import _isolate  # noqa: E402,F401
 import unittest
+from unittest import mock
 
 from odo import identity, manualtab, store  # noqa: E402
 
@@ -21,6 +22,10 @@ class Fake:
         return {"chat_tabs": self.tabs}
 
 
+URL = "https://example.feishu.cn/docx/manual"
+
+
+@mock.patch.object(manualtab, "MANUAL_URL", URL)
 class ManualTabTest(unittest.TestCase):
     def test_第一次挂_之后不再挂_移除了也不挂回去(self):
         f = Fake()
@@ -30,7 +35,7 @@ class ManualTabTest(unittest.TestCase):
         self.assertEqual(f.posts, 1)
 
     def test_已经有了不重复挂(self):
-        f = Fake([{"tab_type": "doc", "tab_content": {"doc": identity.MANUAL_URL}}])
+        f = Fake([{"tab_type": "doc", "tab_content": {"doc": URL}}])
         self.assertEqual(manualtab.ensure("oc_mt2", f), "already")
         self.assertEqual(f.posts, 0)
 
@@ -40,6 +45,13 @@ class ManualTabTest(unittest.TestCase):
         self.assertEqual(manualtab.ensure("oc_mt3", f), "wait")
         store.set_meta("manual_tab:oc_mt3", {"ok": False, "at": store.now() - manualtab.RETRY - 1})
         self.assertEqual(manualtab.ensure("oc_mt3", f), "added")
+
+    def test_没配说明书不挂也不报错(self):
+        f = Fake(fail=True)
+        with mock.patch.object(manualtab, "MANUAL_URL", ""):
+            self.assertEqual(manualtab.ensure("oc_mt4", f), "off")
+            manualtab.ensure_later("oc_mt4")
+        self.assertIsNone(store.get_meta("manual_tab:oc_mt4"))
 
     @unittest.skipUnless(_os.path.isdir(_os.path.join(ROOT, "codex")), "发版包里没有 codex/")
     def test_语气里的链接和代码一致(self):

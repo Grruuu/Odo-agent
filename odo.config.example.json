@@ -16,7 +16,9 @@
     "_model_proxy": "Codex 的模型请求走本机代理时填 host:port（要和 ~/.codex/config.toml 的 openai_base_url 一致），直连留空",
     "model_proxy": "",
     "disable_mcp": [],
-    "disable_plugins": []
+    "disable_plugins": [],
+    "_only_from": "试装时只理这几个人的私聊（填 open_id），别人和群里的消息都不收；试好了清空",
+    "only_from": []
   },
   "style": {
     "_moods": "状态尾标，默认不开。例：{\"done\": [\"✅\", \"办完了\"], \"waiting\": [\"⏳\", \"在等对方\"]}",

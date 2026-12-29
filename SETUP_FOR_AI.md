@@ -24,6 +24,7 @@
    - `bot.name` / `bot.slug` / `owner.name` 照第 1、2 题。
    - `bot.intro` 写「我是<名字>」，`bot.signature` 写卡片底部灰字，例「小橙 · 张三的 AI 同事」。
    - `bot.tagline` 按第 5 题改一句；`style.moods` 先留 `{}`（状态尾标默认不开）。
+   - 用的是同事已经在聊的应用：先把 `runtime.only_from` 填成主人自己的 open_id，试装时只理他一个人，不会去回别人；第 5 步验收过了再清空。还不知道 open_id 就先别起代回。
    - 以 `_` 开头的键是注释，可以删。`odo.config.json` 不进 git（`.gitignore` 已写）。
 2. 填 `docs/persona.md` 里所有「（在这里写：……）」的空位（名字和定位、被问「你是谁」的那句、性格），填完删掉开头那段「这是模板」的提示。没有空位的段落是通用底子，保留。
 3. 时区不是北京时间的，在 `docs/persona.md`「性格」下面加一句：跟主人说时间用 <时区> 本地时间。

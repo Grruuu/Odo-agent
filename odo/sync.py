@@ -6,7 +6,7 @@ import os
 import threading
 import time
 
-from . import store
+from . import botconfig, store
 from .feishu import FeishuError, client
 
 INFO_TTL = 3600          # 会话名称 / 成员刷新间隔
@@ -26,7 +26,7 @@ def discover():
     if owner_chat:
         store.register_chat(owner_chat, "env", "p2p", os.environ.get("FEISHU_OWNER_OPEN_ID"))
     last = store.get_meta("group_list_at") or 0
-    if time.time() - last > GROUP_LIST_TTL:
+    if time.time() - last > GROUP_LIST_TTL and not botconfig.ONLY_FROM:   # 试装只理几个人时不进群
         gs = client().group_chats()
         for g in gs:
             store.register_chat(g["chat_id"], "group_list", g.get("chat_mode") or "group")

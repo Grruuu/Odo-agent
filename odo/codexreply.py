@@ -225,7 +225,7 @@ def tell_owner(text, flow="codex.reply_notice"):
         return
     r = odo("send-note", "--to", chat, "--text", text, "--flow", flow, "--mood", "none", "--repeat")
     if r.returncode:
-        log(f"通知主人失败：{r.stderr.strip()[:200]}")
+        log(f"通知主人失败：{r.stderr.strip()[-300:]}")  # 报错原因在最后一行
 
 
 # ---- 提示词 ----
@@ -3369,7 +3369,7 @@ def wait_ready(interval=10, warn_after=600):
     """开机时网络、模型代理可能还没起来：等代理能连上（没配代理就不等）、服务能回 pending，再开始拉活"""
     t0, told = time.time(), False
     while True:
-        proxy = _port_ok(PROXY)
+        proxy = not PROXY or _port_ok(PROXY)
         try:
             hub = odo("pending", timeout=30).returncode == 0
         except subprocess.TimeoutExpired:  # Mac 刚重启时服务端可能 30 秒没回：算没通接着等，不让进程直接退出反复起
