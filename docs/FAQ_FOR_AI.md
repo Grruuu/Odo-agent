@@ -34,7 +34,7 @@ python3 -m odo secret-card --to <他的 open_id> --key account --name "官网后
 
 **看哪份代码**：`odo/secretcard.py`（发卡、收回调）、`odo/vault.py`（加密存取）、`odo/doctor.py` 的 `ensure_vault_key`；规矩在 `codex/手册/规矩与授权.md`「收账号密码、口令」。
 
-**只装了 `persona/`**：规矩在 `replying.md`「收账号密码」，卡片结构在 `formats.md`「密码卡」。发卡、收回调、加密存要自己写，照上面两个文件搬。没接之前请同事直接把账号给主人，主人配好它接着办（`formats.md`「没有这样功能，换成什么」）。还在绕圈的，多半是旧版规则只写了「不许」：拉最新的 `persona/`，把 `voice.md` 重新放进系统提示。
+**只装了 `persona/`**：规矩在 `replying.md`「收账号密码」，卡片结构在 `formats.md`「密码卡」。发卡、收回调、加密存要自己写，照上面两个文件搬。没接之前请同事直接把账号给主人，主人配好它接着办（`formats.md`「没有这样功能，换成什么」）。还在绕圈的，多半是旧版规则只写了「不许」：照 `persona/INSTALL_FOR_AI.md`「更新到最新」换一遍。
 
 ## 2. 答应了的事没下文
 

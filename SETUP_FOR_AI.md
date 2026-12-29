@@ -99,6 +99,18 @@
 
 装完告诉他三件事：日志在哪；改了 `odo.config.json` 或代码后要 `python3 -m odo codex-reply --restart`（等手上的轮次跑完再换，别用 `launchctl kickstart -k` 强杀；serve 用 `launchctl kickstart -k gui/$(id -u)/com.<slug>.serve`）；接下来想让它会新东西，看 README 里的四段话。
 
+## 更新到最新
+
+主人说「更新 Odo」「同步最新的」，在装的那个目录里做：
+
+1. **看变了什么**：`git fetch origin`，再 `git log --format='%cs %s' HEAD..origin/main`。挑跟他有关的几条讲给他听，他说行再往下。
+2. **先存好他自己的**：`git status` 里有没提交的改动（人设、手册、名单这类），先提交一次。`odo.config.json` 和凭证文件不在 git 里，不会被动到。
+3. **合进来**：`git merge origin/main`。有冲突的，`codex/随手记.md`、`codex/学到的.md`、`codex/经验.md`、`docs/persona.md`、`odo/systems.json`、`odo/groups.json` 留他的；手册、语气两边都要，新规则加进来，他自己加的不删；拿不准的列给他选。不用 `reset --hard`，也不强行覆盖。
+4. **补配置**：拿 `odo.config.example.json` 对一遍 `odo.config.json`，多出来的键告诉他是做什么的，要用才加。
+5. **验**：`python3 -m pip install --user -r requirements.txt`、`python3 -m unittest discover -s tests`、`python3 -m odo doctor --fix`。没过的先修，修不好就退回合并前那次提交，照实告诉他。
+6. **换上新代码**：`python3 -m odo codex-reply --restart`，后台服务照第 5 步最后那句重启。服务端另放一台机器的，照 `deploy/hub/README.md` 先备份再更新。
+7. 让他私聊发一句试试。
+
 ## 常见问题
 
 装的时候碰到的在下面。装好以后遇到「它怎么不会这个」，翻 [docs/FAQ_FOR_AI.md](docs/FAQ_FOR_AI.md)。

@@ -61,6 +61,14 @@
 
 > 照 docs/TEACH_FOR_AI.md 教它：以后 <遇到什么情况> 要 <怎么做>，不要 <怎么做>。
 
+**更新到最新**
+
+> 照 SETUP_FOR_AI.md「更新到最新」，把这个目录更新一下，先告诉我这次变了什么。
+
+只装了拟人那一层的，把这句发给你的 Agent：
+
+> 去 https://github.com/Grruuu/Odo-agent 拿最新的，照 persona/INSTALL_FOR_AI.md「更新到最新」给你自己更新，先告诉我这次变了什么。
+
 **体检**
 
 > 跑一下 python3 -m odo doctor，有没过的帮我修好。
