@@ -25,6 +25,24 @@ class CardListsTest(unittest.TestCase):
         for same in ("- 甲\n  - 乙\n- 丙", "第一行\n第二行", "**粗体**开头\n下一行", "```\n- a\nb\n```", "3.5 米\n下一行", ""):
             self.assertEqual(f(same), same)
 
+    def test_bullet_plus_number(self):
+        """「- 1. 甲」只留编号，避免飞书拆成空圆点下面再套一层编号"""
+        f = feishu.plain_numbers
+        self.assertEqual(f("**今天**\n- 1. 甲\n- 2. 乙\n**昨天**\n• 3) 丙"), "**今天**\n1. 甲\n2. 乙\n**昨天**\n3) 丙")
+        for same in ("- 甲\n  1. 乙", "- 12.5 美元", "- 3 件", "- 1.", "```\n- 1. a\n```", "1. 甲", "- **1. 甲**", ""):
+            self.assertEqual(f(same), same)
+        body = "八条反馈\n\n**今天最急**\n- 1. 甲\n- 2. 乙\n\n**昨天提的**\n- 3. 丙"
+        want = "1. 甲\n2. 乙\n\n**昨天提的**\n3. 丙"
+        c = feishu.Client("a", "b")
+        with mock.patch.object(c, "request", return_value={}) as rq:
+            c.send_message("oc_x", "interactive", send.build_note(body))
+            c.send_message("oc_x", "interactive", {"body": {"elements": [{"tag": "markdown", "content": body}]}})
+        for call in rq.call_args_list:
+            self.assertIn(want, _md(call.kwargs["json"]["content"]))
+        post = json.dumps(send.build_post("两样\n- 1. 甲\n- 2. 乙"), ensure_ascii=False)
+        self.assertIn("两样\\n1. 甲\\n2. 乙", post)
+        self.assertEqual(send.agent_text("**要问的**\n- 1. 甲\n- 乙"), "【要问的】\n1. 甲\n• 乙")
+
     def test_nested_elements_and_input_untouched(self):
         card = {"body": {"elements": [{"tag": "collapsible_panel", "elements": [{"tag": "markdown", "content": "- 甲\n合计"}]},
                                       {"tag": "plain_text", "content": "- 甲\n合计"}]}}

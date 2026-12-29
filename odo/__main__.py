@@ -1829,7 +1829,6 @@ def _main(argv=None):
         sys.exit(code)
     if a.cmd == "auth-card":
         import os
-        from . import userauth
         if os.environ.get("ODO_DRY_RUN"):
             print(json.dumps({"dry_run": "空跑：不发卡片"}, ensure_ascii=False))
             sys.exit(4)

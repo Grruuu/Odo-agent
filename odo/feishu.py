@@ -20,6 +20,17 @@ class FeishuError(RuntimeError):
 
 _LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d{1,3}[.)])\s+\S")
 _FENCE = re.compile(r"^\s*(?:```|~~~)")
+_DOUBLE_MARK = re.compile(r"^(\s*)[-*+•·][ \t]+(?=\d{1,3}[.)][ \t]+\S)")
+
+
+def plain_numbers(md):
+    """「- 1. 甲」只留编号「1. 甲」：圆点和编号叠着写，飞书会拆成一个空圆点、下面再套一层编号。代码块里的不动。"""
+    out, fence = [], False
+    for line in (md or "").split("\n"):
+        if _FENCE.match(line):
+            fence = not fence
+        out.append(line if fence else _DOUBLE_MARK.sub(r"\1", line))
+    return "\n".join(out)
 
 
 def split_lists(md):
@@ -45,14 +56,14 @@ def split_lists(md):
 
 
 def fix_card(card):
-    """整张卡片里每个 markdown 元素都过一遍 split_lists（折叠栏、分栏、表单里的也算），不改传进来的那份"""
+    """整张卡片里每个 markdown 元素都过一遍 plain_numbers、split_lists（折叠栏、分栏、表单里的也算），不改传进来的那份"""
     if isinstance(card, list):
         return [fix_card(x) for x in card]
     if not isinstance(card, dict):
         return card
     out = {k: fix_card(v) for k, v in card.items()}
     if out.get("tag") == "markdown" and isinstance(out.get("content"), str):
-        out["content"] = split_lists(out["content"])
+        out["content"] = split_lists(plain_numbers(out["content"]))
     return out
 
 

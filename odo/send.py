@@ -13,7 +13,7 @@ import os
 import re
 
 from . import emojipick, emotion, store
-from .feishu import FeishuError, client
+from .feishu import FeishuError, client, plain_numbers
 
 ID_TYPES = ("chat_id", "open_id", "union_id", "user_id", "email")
 
@@ -172,7 +172,7 @@ def note_markdown(md):
     """卡片 markdown 认 **粗**、*斜*、<font color>，不认 <u>：下划线改成加粗，免得把标签原样显示出来。
     系统 emoji 换成飞书表情 `:NAME:`（emotion.to_codes；卡片直接认，普通消息由 build_post 拆成表情元素）。"""
     md = re.sub(r"<u>([\s\S]*?)</u>", r"**\1**", md or "")
-    return emotion.to_codes(re.sub(r"</?u>", "", md))
+    return emotion.to_codes(plain_numbers(re.sub(r"</?u>", "", md)))
 
 
 def note_summary(md):
@@ -401,7 +401,7 @@ def agent_text(text):
     text = re.sub(r"<at\b[^>]*?\b(ou_\w+)[^>]*>(?:</at>)?", r'<at user_id="\1"></at>', text)
     text = re.sub(r"</?(?!at\b)[a-zA-Z][^>]*>", "", text)
     out, head = [], False   # head：上一行有字的是小标题
-    for line in text.replace("\r\n", "\n").split("\n"):
+    for line in plain_numbers(text.replace("\r\n", "\n")).split("\n"):
         m = _AGENT_HEAD.match(line)
         if m:
             if out and out[-1].strip() and not _ONLY_AT.match(out[-1]):
