@@ -89,6 +89,9 @@ class LessAiFeelTest(unittest.TestCase):
             send.store.db().execute(f"DELETE FROM {t}")
         send.store.db().execute("DELETE FROM meta WHERE key=?", (send.TYPIST_KEY,))
         send.store.db().commit()
+        p = mock.patch.object(send.store, "now", return_value=send.store.now())   # 定住时钟：机器卡一下就会差 1 秒
+        p.start()
+        self.addCleanup(p.stop)
 
     def _their(self, chat, ago):
         send.store.db().execute("INSERT INTO messages(message_id, chat_id, msg_type, create_time, sender_type, sender_id, content) "
