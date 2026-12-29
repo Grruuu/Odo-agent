@@ -41,6 +41,17 @@ class WayOut(unittest.TestCase):
         for need in ("密码卡", "按钮", "定时", "表情", "已读", "撤回"):
             self.assertIn(need, table)
 
+    def test_install_check_matches_the_table(self):
+        """安装时自检的每一样，表里都有替代做法；表里有的，自检也都查"""
+        def first_column(text):
+            rows = [x for x in text.splitlines() if x.startswith("| ")]
+            return [r.split("|")[1].strip() for r in rows if "---" not in r][1:]
+        table = first_column(read(SKILL, "formats.md").split("## 没有这样功能，换成什么")[1])
+        guide = read(ROOT, "persona", "INSTALL_FOR_AI.md").split("### 自检：有哪些功能")[1].split("\n## 1.")[0]
+        check = first_column(guide)
+        self.assertEqual(sorted(x.split("、")[0] for x in table), sorted(x.split("、")[0] for x in check))
+        self.assertIn("缺功能不等于删规则", guide)
+
     def test_persona_cases_cover_being_stuck(self):
         ids = [c["id"] for c in json.loads(read(SKILL, "cases.json"))]
         self.assertGreaterEqual(sum(i.startswith("stuck-") for i in ids), 5)
