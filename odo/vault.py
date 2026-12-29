@@ -20,7 +20,7 @@ class VaultError(RuntimeError):
 def _key():
     k = os.environ.get("ODO_VAULT_KEY") or ""
     if len(k) < 32:
-        raise VaultError("服务器没配 ODO_VAULT_KEY（至少 32 位），存不了口令，要在服务端的 odo.env 里加")
+        raise VaultError("没配 ODO_VAULT_KEY（至少 32 位），存不了口令：跑 `python3 -m odo doctor --fix` 自动生成，再重启后台服务；双机模式在服务端的 odo.env 里加")
     return base64.urlsafe_b64encode(hashlib.sha256(k.encode()).digest())
 
 
@@ -49,6 +49,14 @@ def get(name):
         return _fernet().decrypt(rec["enc"].encode()).decode()
     except Exception:
         return ""
+
+
+def names(prefix):
+    """这个前缀下存过的名字（去掉前缀），新存的在前"""
+    head = _mkey(prefix)
+    rows = store.db().execute("SELECT key FROM meta WHERE substr(key, 1, ?)=?", (len(head), head)).fetchall()
+    got = [r[0][len(head):] for r in rows]
+    return sorted(got, key=lambda n: info(prefix + n).get("at") or 0, reverse=True)
 
 
 def info(name):

@@ -201,6 +201,29 @@ def about_in(text, rows):
     return [d for k, n, d in sorted((h for h in hit if h[0]), key=lambda h: (-h[0], h[1]))]
 
 
+# 单票记录跟这次说的是不是同一票：单号、SKU、运单号（带数字的一串），英文名，寄去哪
+_CODE = re.compile(r"(?=[A-Za-z0-9_\-]*\d)[A-Za-z][A-Za-z0-9_\-]{3,}|\d{6,}[A-Za-z0-9]*")
+_NAME = re.compile(r"(?<![A-Za-z0-9])[A-Z][a-z]{2,}(?![A-Za-z0-9])")
+PLACES = """美国 加拿大 墨西哥 巴西 智利 阿根廷 哥伦比亚 秘鲁 英国 爱尔兰 德国 法国 意大利 西班牙 葡萄牙 荷兰 比利时 卢森堡 瑞士 奥地利 瑞典 挪威
+丹麦 芬兰 波兰 捷克 斯洛伐克 斯洛文尼亚 匈牙利 罗马尼亚 保加利亚 希腊 克罗地亚 乌克兰 俄罗斯 土耳其 以色列 伊拉克 沙特 阿联酋 埃及 南非 摩洛哥
+印度 巴基斯坦 孟加拉 泰国 越南 印尼 马来西亚 新加坡 菲律宾 柬埔寨 日本 韩国 澳洲 澳大利亚 新西兰 夏威夷 巴厘岛""".split()
+
+
+def ticket_hits(d, text, todo_ids=()):
+    """这条「本次」跟这段话说的是不是同一票，越准分越高；对不上是 0。
+    todo_ids：他引用的消息所在的在办"""
+    own = f"{d.get('topic') or ''} {d.get('text') or ''}"
+    low = (text or "").lower()
+    tid = d.get("todo_id")
+    n = 4 if tid and (tid in todo_ids or re.search(rf"#{tid}(?!\d)", low)) else 0
+    if not low.strip():
+        return n
+    skip = {k.lower() for k in _keys(d.get("who"))} | GENERIC
+    n += 3 * sum(_part_hit(w, low) for w in set(_CODE.findall(own)))
+    n += 2 * sum(_part_hit(w, low) for w in set(_NAME.findall(own)) if w.lower() not in skip)
+    return n + sum(p in low for p in PLACES if p in own)
+
+
 def owners_in(text, rows=None):
     """这段话里提到了哪些分工条目的 about（货号、事情、仓）"""
     rows = listing(kind="owner", limit=500) if rows is None else rows
@@ -291,6 +314,47 @@ def drop(did, reason=None):
     if d["status"] != "active":
         raise DecisionError(f"#{did} 已经不作数了（{d['status']}）")
     _db().execute("UPDATE decisions SET status='dropped', reason=?, closed_at=? WHERE id=?", (reason or "", store.now(), did))
+
+
+REF_DIRS = ("codex",)
+
+
+def doc_refs(ids, root=None):
+    """手册、经验、SOP 里哪几行写着「决定 #12」：[(文件, 行号, 那一行)]。只在本机有 codex/，服务端没有就返回空"""
+    import os
+    root = root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    want = re.compile(r"决定[^|\n]*?#(?:" + "|".join(str(int(i)) for i in ids) + r")(?!\d)") if ids else None
+    out = []
+    for base in REF_DIRS if want else ():
+        for d, _, names in os.walk(os.path.join(root, base)):
+            for n in sorted(names):
+                path = os.path.join(d, n)
+                if not n.endswith(".md"):
+                    continue
+                try:
+                    with open(path, encoding="utf-8") as f:
+                        out += [(os.path.relpath(path, root), i, x.strip()) for i, x in enumerate(f, 1) if want.search(x)]
+                except (OSError, UnicodeDecodeError):
+                    continue
+    return out
+
+
+def after(argv, root=None):
+    """decision drop、add --replaces 办成以后，在本机对一遍手册：还照着旧决定写的行列出来，一起改。没有就返回空。
+    决定作废了、经验里那行还写着照它走，下次照着办又会错"""
+    argv = list(argv)
+    if argv[:2] == ["decision", "drop"]:
+        ids = [a for b, a in zip(argv[1:], argv[2:]) if a.isdigit() and b != "--reason"][:1]
+    elif argv[:2] == ["decision", "add"]:
+        ids = [b for a, b in zip(argv, argv[1:]) if a == "--replaces" and b.isdigit()]
+        ids += [a.split("=", 1)[1] for a in argv if a.startswith("--replaces=") and a.split("=", 1)[1].isdigit()]
+    else:
+        return ""
+    refs = doc_refs(ids, root)
+    if not refs:
+        return ""
+    return (f"#{'、#'.join(ids)} 不作数了，这几处还照着它写，现在一起改掉（能改的自己改；你改不了的文件记进 codex/随手记.md）：\n"
+            + "\n".join(f"- {p}:{n} {x[:120]}{'…' if len(x) > 120 else ''}" for p, n, x in refs))
 
 
 def line(d):

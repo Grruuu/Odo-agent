@@ -66,7 +66,7 @@ class PrefetchTest(unittest.TestCase):
         with mock.patch.object(cr, "odo", fake):
             cr.background_lines(dict(self.ITEM))
         self.assertEqual(sorted(calls), sorted([("todo", "list", "--person"), ("dev", "list"), ("ability", "list", "--person"),
-                                                ("decision", "list", "--who"), ("decision", "list", "--with-about")]))
+                                                ("decision", "list", "--limit"), ("decision", "list", "--with-about")]))
 
     def test_housekeep_not_blocking(self):
         import threading

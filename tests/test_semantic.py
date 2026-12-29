@@ -61,7 +61,7 @@ class UpgradedStyleTest(unittest.TestCase):
         self.assertTrue(len(long) > 60)
         self.assertTrue(any(p.startswith("第 1 段") for p in style.check(long)))
 
-    def test_internal_plumbing_blocked_but_smos_qa_allowed(self):
+    def test_internal_plumbing_blocked_but_system_qa_allowed(self):
         for bad in ("这票已经记进在办 #128 啦，明天继续看",
                     "我已把两处差异写进随手记，周五一起给主人",
                     "这条已提交群聊复核"):

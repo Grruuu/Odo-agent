@@ -1,13 +1,14 @@
 """装配体检：一项一项查，全绿才算装好。给帮人装配的 Claude / Codex 用，每做完一步跑一次。
 
     python3 -m odo doctor              查一遍（只读）
-    python3 -m odo doctor --fix        顺手建好 Codex 目录、写守卫 hook 并信任它
+    python3 -m odo doctor --fix        顺手建好 Codex 目录、写守卫 hook 并信任它、生成存口令用的钥匙
     python3 -m odo doctor --send-test  再给主人发一条自检消息（会真的发）
 
 退出码：0 全过；1 有没过的（✗）。⚠ 是可选项没配，不算失败。
 """
 import json
 import os
+import secrets
 import shutil
 import socket
 import sys
@@ -32,6 +33,23 @@ def codex_bin():
     if os.path.exists(CODEX):
         return CODEX
     return shutil.which("codex")
+
+
+def ensure_vault_key(env_file):
+    """没有 ODO_VAULT_KEY 就生成一把，写进凭证文件。已经有的绝不动：换了钥匙，以前存的口令就解不开了。
+    返回 "ok"（环境里有）、"file"（文件里有、这个终端还没读到）、"new"（刚写进去）、"none"（没有凭证文件，写不了）"""
+    if len(os.environ.get("ODO_VAULT_KEY") or "") >= 32:
+        return "ok"
+    if not os.path.exists(env_file):
+        return "none"
+    with open(env_file, encoding="utf-8") as f:
+        text = f.read()
+    if any(line.strip().split("=", 1)[0].replace("export ", "").strip() == "ODO_VAULT_KEY" for line in text.splitlines()):
+        return "file"
+    with open(env_file, "a", encoding="utf-8") as f:
+        f.write(("" if not text or text.endswith("\n") else "\n") + f"ODO_VAULT_KEY={secrets.token_hex(32)}\n")
+    os.chmod(env_file, 0o600)
+    return "new"
 
 
 def checks(fix=False, send_test=False):
@@ -138,7 +156,8 @@ def checks(fix=False, send_test=False):
             add(BAD, name, f"读不了：{e}")
 
     from . import secretcard
-    if secretcard.KINDS:   # 登记了要收的口令（secret-card）才需要保险箱的钥匙；双机模式下钥匙在服务端
+    if secretcard.KINDS:   # 收账号密码的卡（secret-card）要用；双机模式下钥匙在服务端
+        made = ensure_vault_key(env_file) if fix and not hub else ""
         key_ok = len(os.environ.get("ODO_VAULT_KEY") or "") >= 32
         try:
             import cryptography  # noqa: F401
@@ -146,11 +165,14 @@ def checks(fix=False, send_test=False):
         except ImportError:
             lib = False
         if key_ok and lib:
-            add(OK, "口令保险箱", f"登记了 {len(secretcard.KINDS)} 种口令，钥匙已配")
+            add(OK, "口令保险箱", f"能收 {len(secretcard.KINDS)} 种口令，钥匙已配")
+        elif lib and made in ("new", "file"):
+            add(OK, "口令保险箱", f"钥匙{'刚生成，' if made == 'new' else ''}在 {env_file} 里，重启后台服务后生效（别改别删，换了以前存的就解不开）")
         else:
             why = "、".join(x for x in ("" if lib else "缺 cryptography（pip install cryptography）",
-                                        "" if key_ok else "没配 ODO_VAULT_KEY（至少 32 位，写进服务那边的 env）") if x)
-            add(WARN if hub else BAD, "口令保险箱", f"secret-card 存不了口令：{why}" + ("（双机模式看服务端的配置）" if hub else ""))
+                                        "" if key_ok else "没配 ODO_VAULT_KEY（跑 doctor --fix 自动生成）") if x)
+            own = set(secretcard.KINDS) - set(secretcard.BUILTIN)   # 自己登记了要收的口令，才算没装好
+            add(BAD if own and not hub else WARN, "口令保险箱", f"发不了密码卡：{why}" + ("（双机模式看服务端的配置）" if hub else ""))
 
     # 6. 自检消息
     if send_test:
@@ -179,7 +201,7 @@ def main(a):
 
 def add_parser(sub):
     s = sub.add_parser("doctor", help="装配体检：配置、凭证、飞书、后台服务、Codex、守卫、说话检查，一项项看")
-    s.add_argument("--fix", action="store_true", help="顺手建好 Codex 目录、写守卫 hook 并信任它")
+    s.add_argument("--fix", action="store_true", help="顺手建好 Codex 目录、写守卫 hook 并信任它、生成存口令用的钥匙")
     s.add_argument("--send-test", action="store_true", help="给主人发一条自检消息（会真的发）")
 
 

@@ -678,7 +678,7 @@ def build_group_prompt(item, dry=False, resumed=False):
     lines += image_lines(item)
     speakers = [k for m in item["new"] for k in [m.get("open_id")] + ([] if m.get("bot_round") else _name_keys(m.get("from")))]
     dec = decision_lines([item["chat_id"]] + speakers, text=" ".join(m.get("text") or "" for m in item["new"]),
-                         background=" ".join(m.get("text") or "" for m in item["recent"][-10:]))
+                         background=" ".join(m.get("text") or "" for m in item["recent"][-10:]), new=item["new"])
     if dec:
         lines += [""] + dec
     lines += overlap_lines(item)
@@ -754,26 +754,63 @@ def _about_hits(text, background, rows, shown, cap):
 
 
 DECISIONS_ABOUT = ("decision", "list", "--with-about", "--limit", "500")
+DECISIONS_WHO = ("decision", "list", "--limit", "500", "--who")   # 后面接名字、open_id、会话；不写 --limit 只给最新 30 条
+LONG_MAX = 60      # 他名下以后照做的规则和分工，全带；真超过了写明还有几条、怎么查
+ONCE_MAX = 12      # 只管单票的：跟这次说的对得上的先放
+ONCE_RECENT = 6    # 对不上的只放最近几条
 
 
-def decision_lines(keys, heading="已经定下来的事（对方明确说过的，新的覆盖旧的；要问之前先对这里，这里有的就照做、别再问）：", text=None, background=None, skip=(), pre=None):
+def _own_decisions(keys, rows, said, todo_ids=()):
+    """他名下的分两拨带：以后照做的规则、分工全带；只管单票的只带跟这次说的有关的和最近几条，剩下的写明条数和怎么查。
+    原来只取最新 30 条、不分类别：两周前定的规矩会被十几条单票记录挤出去，又拿老问题去问他"""
+    from . import decisions
+    longs = [d for d in rows if d.get("kind") != "once"]
+    once = [d for d in rows if d.get("kind") == "once"]
+    scored = [(decisions.ticket_hits(d, said, todo_ids), n, d) for n, d in enumerate(once)]
+    hit = [d for k, n, d in sorted((x for x in scored if x[0]), key=lambda x: (-x[0], x[1]))][:ONCE_MAX]
+    ids = {d.get("id") for d in hit}
+    rest = [d for d in once if d.get("id") not in ids]
+    ids |= {d.get("id") for d in rest[:max(0, min(ONCE_RECENT, ONCE_MAX - len(hit)))]}
+    show_once = [d for d in once if d.get("id") in ids]     # 仍按新的在前
+    show_long = longs
+    if len(longs) > LONG_MAX:    # 跟这次说的对得上的留住，别按新旧砍
+        near = {d.get("id") for d in decisions.about_in(said, longs)[:LONG_MAX]}
+        keep = near | {d.get("id") for d in [x for x in longs if x.get("id") not in near][:LONG_MAX - len(near)]}
+        show_long = [d for d in longs if d.get("id") in keep]
+    out = [decisions.line(d) for d in show_long + show_once]
+    who = " ".join(keys)
+    if len(longs) > len(show_long):
+        out.append(f"- 另有 {len(longs) - len(show_long)} 条以后照做的没列，要问他之前先查：python3 -m odo decision list --who \"{who}\" --limit 500")
+    if len(once) > len(show_once):
+        out.append(f"- 另有 {len(once) - len(show_once)} 条只管别的单票的没列，说到那几票时先查：python3 -m odo decision list --who \"{who}\" --kind once --limit 500")
+    return out, {d.get("id") for d in show_long + show_once}
+
+
+def _quoted_ids(new):
+    """这几条消息引用的那条记在哪几件在办里（含主线）"""
+    return {int(i) for m in new or [] for t in m.get("quoted_todos") or [] for i in (t.get("id"), t.get("parent_id")) if i}
+
+
+def decision_lines(keys, heading="已经定下来的事（对方明确说过的，新的覆盖旧的；要问之前先对这里，这里有的就照做、别再问）：", text=None, background=None, skip=(), pre=None, new=()):
     """回这个人 / 这个群、跟进他的事之前，把还作数的已定事项放进提示（odo/decisions.py）。
     text：这次的消息、在办标题。里面提到的 SKU、事情、仓有人说过归谁的（分工条目），不管是谁说的都带上。
     background：他没闭环的在办、群里前面的聊天这类，只对得上背景的少带几条。skip：提示里前面已经放过的编号，不重复。
-    pre：已经并发取着的（_prefetch），键 who / about"""
+    pre：已经并发取着的（_prefetch），键 who / about。new：这次的消息，引用的那条和它所在的在办拿来对单票"""
     pre = pre or {}
     from . import decisions
     keys = [k for k in dict.fromkeys(keys) if k and len(k) >= 2]
     out, shown = [], set(skip)
     if keys:
-        rows = pre["who"].result() if "who" in pre else _background_rows("decision", "list", "--who", " ".join(keys))
+        rows = pre["who"].result() if "who" in pre else _background_rows(*DECISIONS_WHO, " ".join(keys))
         if rows is None:
-            out += [f"已经定下来的事这次没取到，要问他之前自己查一遍：python3 -m odo decision list --who \"{' '.join(keys)}\"", ""]
+            out += [f"已经定下来的事这次没取到，要问他之前自己查一遍：python3 -m odo decision list --who \"{' '.join(keys)}\" --limit 500", ""]
         else:
             rows = [d for d in rows if isinstance(d, dict) and d.get("text") and d.get("id") not in shown]
             if rows:
-                out += [heading] + [decisions.line(d) for d in rows] + [""]
-                shown |= {d.get("id") for d in rows}
+                said = " ".join([text or ""] + [(m.get("quoted") or {}).get("text") or "" for m in new])
+                own, got = _own_decisions(keys, rows, said, _quoted_ids(new))
+                out += [heading] + own + [""]
+                shown |= got
     if (text and text.strip()) or (background and background.strip()):
         got = pre["about"].result() if "about" in pre else _background_rows(*DECISIONS_ABOUT)
         rows = [d for d in got or [] if isinstance(d, dict)]
@@ -1002,7 +1039,7 @@ def background_lines(item, resumed=False):
     said = " ".join(m.get("text") or "" for m in item.get("new") or [])
     jobs = {"todos": (todo_items, name), "dev": (_background_rows, "dev", "list"), "mine": (person_abilities, item)}
     if who:
-        jobs["who"] = (_background_rows, "decision", "list", "--who", " ".join(who))
+        jobs["who"] = (_background_rows, *DECISIONS_WHO, " ".join(who))
     if said.strip():
         jobs["about"] = (_background_rows, *DECISIONS_ABOUT)
     pre = _prefetch(**jobs)
@@ -1010,7 +1047,7 @@ def background_lines(item, resumed=False):
     # 别人立的规矩按事带上：他这次只说「赶紧发」，事（去哪、什么货）多半写在他没闭环的在办里
     # 主动发现（有 group_id）：活是从群里看来的，群里定下的规矩、前面聊到的事也要对（12-18）
     group_said = [m.get("text") or "" for m in (item.get("recent") or [])[-10:]] if item.get("group_id") else []
-    lines += decision_lines(who, text=said, background=" ".join((todos or []) + group_said), pre=pre)
+    lines += decision_lines(who, text=said, background=" ".join((todos or []) + group_said), pre=pre, new=item.get("new") or [])
     if todos is None:
         lines += [f"他的在办这次没取到，动手前自己查一遍：python3 -m odo todo list --person \"{item.get('name') or ''}\" --logs", ""]
     if todos:

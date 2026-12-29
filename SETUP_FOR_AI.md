@@ -74,11 +74,13 @@
 
    让他在飞书里搜到这个机器人，给它发一句「你好」。日志里会打出一行 `[事件] oc_… text om_… 发送人 ou_…`：`ou_` 开头的是他的 open_id，`oc_` 开头的是这个单聊的 chat_id，分别填进 `FEISHU_OWNER_OPEN_ID`、`FEISHU_OWNER_CHAT_ID`。
 3. Codex：`which codex` 或 ChatGPT 桌面版自带的 codex 都行，doctor 会找；没登录的先 `codex login`。用本机模型代理的，在 `odo.config.json` 填 `runtime.model_proxy`。
-4. 建代回用的 Codex 目录并信任守卫：
+4. 建代回用的 Codex 目录并信任守卫，顺便生成收密码用的钥匙：
 
    ```bash
    python3 -m odo doctor --fix
    ```
+
+   钥匙是 `ODO_VAULT_KEY`，自动写进凭证文件，别打印、别改、别删：换了以后，同事以前在密码卡里填过的就解不开了。后台服务已经在跑的，重启一次才读得到。
 
 5. 装成开机自启的服务（停掉第 2 项前台跑的 serve 再装）：
 
@@ -99,10 +101,13 @@
 
 ## 常见问题
 
+装的时候碰到的在下面。装好以后遇到「它怎么不会这个」，翻 [docs/FAQ_FOR_AI.md](docs/FAQ_FOR_AI.md)。
+
 | 现象 | 多半是 |
 |---|---|
 | doctor「飞书应用」拿不到机器人信息 | App ID / Secret 不对，或应用没发版、没加机器人能力 |
 | 长连接一直没连上 | 开放平台没选「长连接」，或改完事件配置没重新发版 |
 | 发消息报 99991672 / 缺权限 | 照报错里的权限名开通，重新发版 |
+| `secret-card` 说没配 `ODO_VAULT_KEY` | 跑 `python3 -m odo doctor --fix`，再重启后台服务 |
 | 私聊发了没人回 | `codex-reply` 没在跑，或 Codex 没登录；看 `~/Library/Logs/<slug>/codex-reply.log` |
 | 回得很慢 | 第一次起 Codex 对话要读手册，一两分钟正常 |

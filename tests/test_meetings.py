@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 import unittest
 import uuid
@@ -117,6 +118,8 @@ class Base(unittest.TestCase):
             p = mock.patch.object(meetings, k, v)
             p.start()
             self.addCleanup(p.stop)
+        before = set(threading.enumerate())
+        self.addCleanup(lambda: [t.join(5) for t in set(threading.enumerate()) - before])   # 后台还在发的等它发完，别串进下一条
 
     def swap(self):
         return meetings.request_swap(ME, "ev_1", NEW, "17楼-星河", "人少换小间")
@@ -126,6 +129,13 @@ class Base(unittest.TestCase):
         while time.time() < end and meetings.get(wid)["status"] not in meetings.FINAL:
             time.sleep(0.02)
         return meetings.get(wid)
+
+    def shows(self, words):
+        """最后那张卡上有这几个字。状态先写好、卡片后改，机器忙时差几毫秒，所以等一下再看"""
+        end = time.time() + 5
+        while time.time() < end and words not in self.f.text():
+            time.sleep(0.02)
+        self.assertIn(words, self.f.text())
 
 
 class TestRooms(Base):
@@ -203,7 +213,7 @@ class TestSwap(Base):
 
     def test_swap_quiet(self):
         r = self.swap()
-        self.assertIn("17楼-松间 → **17楼-星河**", self.f.text())
+        self.shows("17楼-松间 → **17楼-星河**")
         self.assertEqual(self.f.rooms(), [OLD])   # 没确认不动
         click(r["confirm_message_id"], "换，不通知")
         self.assertEqual(self.finish(r["id"])["status"], "done")
@@ -290,7 +300,7 @@ class TestSwapTwoRooms(Base):
 
     def test_only_named_one_leaves(self):
         r = meetings.request_swap(ME, "ev_1", NEW, "17楼-星河", "换", old="竹里")
-        self.assertIn("17楼-竹里 → **17楼-星河**", self.f.text())
+        self.shows("17楼-竹里 → **17楼-星河**")
         click(r["confirm_message_id"], "换，不通知")
         self.assertEqual(self.finish(r["id"])["status"], "done")
         self.assertEqual(self.f.rooms(), [OLD, NEW])
@@ -363,7 +373,7 @@ class TestAddRooms(Base):
         r = self.ask("sr_1", "sr_2", "sr_3")
         self.assertEqual((r["status"], len(self.f.sent), self.f.posts()), ("waiting_confirm", 1, []))   # 没点不动
         for w in ("给这 3 场会加会议室", "17楼 创造价值、17楼 竹里", "以后这个会还订这几间"):
-            self.assertIn(w, self.f.text())
+            self.shows(w)
         r = self.yes(r)
         self.assertEqual((r["status"], [x["status"] for x in r["result"]["items"]]), ("done", ["done"] * 3))
         for i in (1, 2, 3):
@@ -377,7 +387,7 @@ class TestAddRooms(Base):
     def test_keeps_what_is_there(self):
         self.f.add("sr_1", rooms=["omm_a", "omm_other"], n=1)
         r = self.ask("sr_1")
-        self.assertIn("已有 omm_other、17楼 创造价值，不动", self.f.text())
+        self.shows("已有 omm_other、17楼 创造价值，不动")
         self.assertEqual(self.yes(r)["status"], "done")
         self.assertEqual(self.f.on("sr_1"), ["omm_a", "omm_other", "omm_b"])
         self.assertEqual([[x["room_id"] for x in c[2]["attendees"]] for c in self.f.posts()], [["omm_b"]])
@@ -386,7 +396,7 @@ class TestAddRooms(Base):
         self.f.state = {"omm_b": "decline"}
         r = self.yes(self.ask("sr_1", "sr_2"))
         self.assertEqual((r["status"], [x["status"] for x in r["result"]["items"]]), ("partial", ["partial"] * 2))
-        self.assertIn("17楼 竹里 没订上", self.f.text())
+        self.shows("17楼 竹里 没订上")
         self.assertEqual(self.f.on("sr_1"), ["omm_a"])      # 订上的那间留着，被拒的清掉
 
     def test_not_confirmed_yet_is_not_done(self):
@@ -494,7 +504,7 @@ class TestBook(Base):
 
     def test_book(self):
         r = self.book()
-        self.assertIn("小禾", self.f.text())
+        self.shows("小禾")
         self.assertFalse([c for c in self.f.calls if c[0] == "POST"])
         click(r["confirm_message_id"], "订，通知参会人")
         self.assertEqual(self.finish(r["id"])["status"], "done")
@@ -517,7 +527,7 @@ class TestBook(Base):
         r = self.many()
         self.assertEqual(len(self.f.sent), 1)
         for w in ("周会", "复盘", "小禾", "确认订这 2 个会"):
-            self.assertIn(w, self.f.text())
+            self.shows(w)
         click(r["confirm_message_id"], "都订，通知参会人")
         r = self.finish(r["id"])
         self.assertEqual((r["status"], [x["status"] for x in r["result"]["items"]]), ("done", ["done", "done"]))
@@ -529,7 +539,7 @@ class TestBook(Base):
         click(r["confirm_message_id"], "都订，不通知")
         r = self.finish(r["id"])
         self.assertEqual((r["status"], [x["status"] for x in r["result"]["items"]]), ("partial", ["partial", "done"]))
-        self.assertIn("没订上", self.f.text())
+        self.shows("没订上")
 
     def test_many_alone_no_card(self):
         x = {"title": "面试", "start": "2099-12-02 15:00", "end": "2099-12-02 15:30"}

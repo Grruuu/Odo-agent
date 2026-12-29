@@ -50,7 +50,7 @@
     python3 -m odo sheet-fill --user ou_xxx --spreadsheet … --sheet … --key-column … --column … --file rows.json   以本人身份往电子表格空格子里填
     python3 -m odo leave status|set|clear --user ou_…   提的人在不在休假（odo/leave.py）
     python3 -m odo urgent --message om_… --reason 为什么 [--user ou_…]   应用内加急自己发的消息（只在上班时间、一条一人一次）
-    python3 -m odo secret-card --to ou_xxx --key 口令种类   发安全配置卡片，管理员本人在密码框里填口令，核对后加密存（--status 只看存没存）
+    python3 -m odo secret-card --to ou_xxx --key account --name "官网后台"   发密码卡，本人在密码框里填，加密存、不进聊天（--status 只看存没存）
     python3 -m odo auth-card --to ou_xxx --what 往多维表格里加行 --reason 为什么要   请本人点飞书授权：没点的旧卡重发一张新的，半天内刚发的不重发
     python3 -m odo mail-connect --user ou_xxx --reason 为什么接 --flow 流程 --identity 身份 [--name 名字]   接通本人的飞书邮箱（授权 + 核对是本人）
     python3 -m odo usermail folders|labels|list|read|search|thread|send --user ou_xxx --reason 为什么 …   以本人身份看他的飞书邮箱；send 只发确认卡片，本人点确认才发
@@ -606,13 +606,15 @@ def build_parser():
     s.add_argument("--exclude", action="append", help="不要带出来的消息 om_…（一般是提问的那条），可重复")
     s.add_argument("--wait", type=int, default=0, help="要授权时最多等多少秒")
 
-    s = sub.add_parser("secret-card", help="发安全配置卡片给管理员本人，让他在密码框里填机器人要用的口令（第三方接口令牌之类），核对能用后加密存；--status 只看存没存")
-    s.add_argument("--key", required=True, help="口令种类：odo/secretcard.py 里登记的键")
-    s.add_argument("--to", help="管理员本人 open_id（ou_ 开头）")
+    s = sub.add_parser("secret-card", help="发密码卡：请他本人在密码框里填账号密码、接口口令，加密存，不进聊天；--status 只看存没存，--copy 主人在自己电脑上取")
+    s.add_argument("--key", required=True, help="口令种类：account（账号 + 密码）、token（一串口令），或 odo/secretcard.py 里自己登记的键")
+    s.add_argument("--name", help="是哪个账号，例如「官网后台」；account、token 必填")
+    s.add_argument("--to", help="填口令的人，本人 open_id（ou_ 开头）")
     s.add_argument("--reply-to", help="引用回复哪条消息")
     s.add_argument("--body", help="卡片说明，不给用默认的")
     s.add_argument("--identity", default=identity.FOOT)
     s.add_argument("--status", action="store_true", help="只看存没存、谁什么时候存的，不发卡")
+    s.add_argument("--copy", action="store_true", help="把存好的密码放进剪贴板，不打印；只能主人在自己电脑的终端里跑")
 
     s = sub.add_parser("auth-card", help="请本人点飞书授权：上一张他没点的是旧卡就重发一张新的，半天内刚发过的不重发；等授权的事不用重跑原命令，他点完自动接着办")
     s.add_argument("--to", required=True, help="本人 open_id")
@@ -1307,6 +1309,14 @@ def main(argv=None):
         cardthread.finish()
 
 
+def _stale_refs(argv):
+    """决定作废、被顶掉以后，手册和经验里还照着它写的行列出来"""
+    from . import decisions
+    note = decisions.after(argv)
+    if note:
+        print(note)
+
+
 def _main(argv=None):
     # 试跑（codex-reply --dry-run 给 Codex 设 ODO_DRY_RUN=1）：任何会对外发出去的命令都不执行，草稿由 codex-reply 交给主人看
     import os
@@ -1331,7 +1341,10 @@ def _main(argv=None):
         sys.exit(code)
     # 配了 Odo 服务（服务端）就把命令转过去执行，用法不变（迁移第 4 步，hubclient.py）
     if should_forward(argv):
-        sys.exit(forward(argv))
+        code = forward(argv)
+        if not code and argv[:1] == ["decision"]:
+            _stale_refs(argv)   # 手册只在本机有，作废了的决定在这里对一遍
+        sys.exit(code)
     p = build_parser()
     a = _spoken(p.parse_args(argv))
     if getattr(a, "erp_card", False):
@@ -1461,6 +1474,7 @@ def _main(argv=None):
         except decisions.DecisionError as e:
             print(str(e), file=sys.stderr)
             sys.exit(1)
+        _stale_refs(argv)
         return
     if a.cmd == "card-restyle":
         from . import cardrestyle
@@ -1737,11 +1751,14 @@ def _main(argv=None):
         from . import secretcard, vault
         try:
             if a.status:
-                print(json.dumps(secretcard.status(a.key), ensure_ascii=False))
+                print(json.dumps(secretcard.status(a.key, a.name), ensure_ascii=False))
+                return
+            if a.copy:
+                print(json.dumps(secretcard.copy(a.key, a.name), ensure_ascii=False))
                 return
             if not a.to:
-                sys.exit("要给 --to（管理员本人 open_id）")
-            r = secretcard.send_card(a.to, a.key, reply_to=a.reply_to, body=a.body, identity=a.identity)
+                sys.exit("要给 --to（填口令的人，本人 open_id）")
+            r = secretcard.send_card(a.to, a.key, reply_to=a.reply_to, body=a.body, identity=a.identity, name=a.name)
         except vault.VaultError as e:
             sys.exit(str(e))
         print(json.dumps({"message_id": r.get("message_id")}, ensure_ascii=False))

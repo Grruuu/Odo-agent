@@ -47,7 +47,7 @@ class SystemRoutingTest(unittest.TestCase):
         self.prof.stop()
         self.env.stop()
 
-    def test_odo_found_her_for_sta_so_sta_handbook(self):
+    def test_odo_found_her_for_oms_so_oms_handbook(self):
         store.log_send(message_id="om_s", chat_id="oc_qm", receive_id="oc_qm", receive_id_type="chat_id", msg_type="text",
                        content="{}", flow="oms.support", asks=0, sent_at=NOW - 900, error=None)
         put("om_s", "oc_qm", "好了，刷新一下", NOW - 900, sender="app", sid="cli")
@@ -61,13 +61,13 @@ class SystemRoutingTest(unittest.TestCase):
         self.assertIn("odo-test-systems/crm/odo/手册.md", prompt, "别的系统的手册也列着，牵涉到就读（主人 12-02 第 3 节）")
         self.assertEqual(codexreply.thread_name(codexreply._thread_kind(got[0]), got[0]["name"]), "odo--回复--周木子", "私聊一人一条，不按系统分")
 
-    def test_route_to_sta(self):
+    def test_route_to_oms(self):
         store.set_meta("route:oc_qm", {"system": "oms"})
         put("om_1", "oc_qm", "怎么选物流", NOW - 300)
         got = pending.pending(now=NOW)
         self.assertEqual((got[0]["reason"], got[0]["system"]), ("oms", "oms"))
 
-    def test_smos_unchanged(self):
+    def test_crm_unchanged(self):
         store.set_meta("route:oc_qm", {"system": "crm"})
         put("om_1", "oc_qm", "帮我查下 Chris 那单", NOW - 300)
         got = pending.pending(now=NOW)
@@ -98,12 +98,12 @@ class TalkingSystemTest(unittest.TestCase):
         g = pending.pending(now=NOW)[0]
         return g["reason"], g["system"]
 
-    def test_answers_smos_ask(self):
+    def test_answers_crm_ask(self):
         sent("om_a", "crm.sample_ship.stock", NOW - 4 * 3600, asks=1)
         put("om_1", "oc_qm", "不能", NOW - 300)
         self.assertEqual(self.got(), ("answers", "crm"), "隔了 4 小时，但在答那条提问")
 
-    def test_second_message_after_smos_ask(self):
+    def test_second_message_after_crm_ask(self):
         sent("om_a", "crm.sample_ship.stock", NOW - 900, asks=1)
         put("om_1", "oc_qm", "报SKU", NOW - 310)
         put("om_2", "oc_qm", "不能", NOW - 300)
@@ -113,7 +113,7 @@ class TalkingSystemTest(unittest.TestCase):
         self.assertIn("他平时是 OMS 的用户", prompt, "说的是 OMS 的事要能换回去")
         self.assertIn("odo-test-systems/oms/odo/手册.md", prompt)
 
-    def test_after_smos_reply_still_smos_and_after_sta_reply_back(self):
+    def test_after_crm_reply_still_crm_and_after_oms_reply_back(self):
         sent("om_a", "crm.sample_ship.stock", NOW - 1500, asks=1)
         sent("om_b", "crm.reply", NOW - 900)
         put("om_1", "oc_qm", "不可以查记录？", NOW - 300)
@@ -122,7 +122,7 @@ class TalkingSystemTest(unittest.TestCase):
         put("om_2", "oc_qm", "那物流呢", NOW - 100)
         self.assertEqual(self.got(), ("oms", "oms"), "Odo 换回 OMS 说话就跟着换回去")
 
-    def test_old_smos_send_or_reply_only_stays_sta(self):
+    def test_old_crm_send_or_reply_only_stays_oms(self):
         sent("om_a", "crm.sample_stock", NOW - 3 * 3600)
         put("om_1", "oc_qm", "怎么选物流", NOW - 300)
         self.assertEqual(self.got(), ("oms", "oms"), "没在问他，又过了 2 小时")

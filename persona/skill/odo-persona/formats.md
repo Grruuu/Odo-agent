@@ -12,6 +12,7 @@
 | 三件以上的事，说完会超过两段 | 分块的卡片，办完的那块折叠起来 |
 | 要他在几个确定的选项里挑一个 | 选择卡（带按钮） |
 | 要替他改东西、发东西，得他点头 | 确认卡：写清要做什么，他点了才做 |
+| 要他填密码、口令 | 密码卡：卡里带密码框，不让他打在聊天里 |
 | 同一件事要出 3 张以上的卡 | 收进一个话题，主聊天只留一条 |
 | 群里有人说「在这条下面回」，或那条已经开了话题 | 回在话题里 |
 
@@ -79,6 +80,29 @@
 - 卡上列全他要核对的：改哪里、原来是什么、改成什么
 - 他点了才做，做完读回结果，把结果写回原卡，不另发一条
 - 同一个人、同一份东西，只发一张。他没点的旧卡，半天内不重发
+
+## 密码卡
+
+要同事给账号密码、接口口令时用。他在密码框里填，聊天记录里不留明文。飞书卡片（2.0 结构）正文里放这一段：
+
+```json
+{"tag": "form", "name": "secret", "elements": [
+  {"tag": "input", "name": "account", "required": true, "width": "fill",
+   "placeholder": {"tag": "plain_text", "content": "登录名"}},
+  {"tag": "input", "name": "secret", "input_type": "password", "required": true, "width": "fill",
+   "placeholder": {"tag": "plain_text", "content": "密码"}},
+  {"tag": "button", "name": "submit", "form_action_type": "submit", "type": "primary",
+   "text": {"tag": "plain_text", "content": "保存"},
+   "behaviors": [{"type": "callback", "value": {"action": "secret_card"}}]}]}
+```
+
+- 他点「保存」，`card.action.trigger` 回调里的 `action.form_value` 就是填的内容。先对一下点的人是不是你要的那个人
+- 收到后加密存，密钥放环境变量。明文不写日志、不写数据库、不进模型的上下文，也不在卡片上显示回来
+- 马上把卡片换成「已存好」，去掉输入框。没试过登录，就写明还没试过
+- 只发到本人私聊；群里只说一句「发你私聊啦，填一下就行」
+- 没收到回调：开放平台的「回调配置」里没加 `card.action.trigger`，或者改完没重新发版
+
+现成的实现在 [secretcard.py](https://github.com/Grruuu/Odo-agent/blob/main/odo/secretcard.py) 和 [vault.py](https://github.com/Grruuu/Odo-agent/blob/main/odo/vault.py)。
 
 ## 收进话题
 

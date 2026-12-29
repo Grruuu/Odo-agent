@@ -121,6 +121,100 @@ class TodoDecisionsTest(unittest.TestCase):
         self.assertIn("decision drop", msg)
 
 
+class LongRulesTest(unittest.TestCase):
+    """两周前定的规矩被几十条单票记录挤出开场，又拿老问题去问他"""
+
+    def setUp(self):
+        decisions._db().execute("DELETE FROM decisions")
+
+    @staticmethod
+    def _rows(*a):
+        if "--with-about" in a:
+            return decisions.listing(with_about=True, limit=500)
+        return decisions.listing(who=a[a.index("--who") + 1], limit=int(a[a.index("--limit") + 1]) if "--limit" in a else 30)
+
+    def _text(self, said, **kw):
+        with mock.patch.object(codexreply, "_background_rows", side_effect=self._rows):
+            return "\n".join(codexreply.decision_lines(["阿俊", "ou_aj"], text=said, **kw))
+
+    def _fill(self, n=40):
+        """n 条单票，压在长期规则上面"""
+        r, _ = decisions.add("阿俊 ou_aj", "异常件查人", "异常件按运单号查销售单，再找建单人", "12-15 16:44 阿俊：按单号查", kind="rule")
+        o, _ = decisions.add("阿俊 ou_aj", "改址", "改地址归客服", "12-15 16:50 阿俊：客服改", kind="owner", about="改址")
+        once = [decisions.add("阿俊 ou_aj", f"第{i}票", f"仅 DD2612990{i:04d}，等付款", "12-16 10:00 阿俊：等付款", kind="once")[0] for i in range(n)]
+        return r, o, once
+
+    def test_long_rules_survive_many_tickets(self):
+        r, o, once = self._fill()
+        text = self._text("KD990000001 那票异常，换单号")
+        self.assertIn(f"#{r}【异常件查人】", text)
+        self.assertIn(f"#{o}〔分工〕", text)
+        self.assertIn(f"#{once[-1]}〔", text, "最近几条单票还在")
+        self.assertNotIn(f"#{once[0]}〔", text)
+        self.assertEqual(text.count("〔本次〕"), codexreply.ONCE_RECENT)
+        self.assertIn(f"另有 {len(once) - codexreply.ONCE_RECENT} 条只管别的单票的没列", text)
+        self.assertIn("--kind once --limit 500", text, "写明怎么查")
+
+    def test_ticket_in_question_comes_back(self):
+        r, o, once = self._fill()
+        self.assertIn(f"#{once[3]}〔", self._text("DD26129900003 付了吗"), "说到那票，再早也带上")
+        old, _ = decisions.add("阿俊 ou_aj", "西班牙渠道", "Jonas 那票走快线", "12-14 10:00 阿俊：快线", kind="once")
+        decisions._db().execute("UPDATE decisions SET id=-1 WHERE id=?", (old,))   # 排到最后
+        self.assertIn("#-1〔", self._text("西班牙那个取到号了"))
+        self.assertIn("#-1〔", self._text("jonas 的呢"))
+        self.assertNotIn("#-1〔", self._text("英国那个取到号了"))
+
+    def test_quoted_message_brings_its_todo(self):
+        from odo import todos
+        tid = todos.add("引用带出单票", "阿初", "等物流", store.now() + 3600, "寄出")
+        a, _ = decisions.add("阿俊 ou_aj", "渠道", "走慢线", "12-14 10:00 阿俊：慢线", kind="once", todo=tid)
+        self._fill()
+        self.assertNotIn(f"#{a}〔", self._text("好了"))
+        new = [{"text": "好了", "quoted": {"text": "这票今天能取号嘛"}, "quoted_todos": [{"id": tid, "parent_id": None}]}]
+        self.assertIn(f"#{a}〔", self._text("好了", new=new))
+        new = [{"text": "好了", "quoted": {"text": "DD26129900001 今天能取号嘛"}}]
+        self.assertIn("DD26129900001，", self._text("好了", new=new), "引用那条里的单号也算")
+
+    def test_too_many_long_rules_says_so(self):
+        first, _ = decisions.add("阿俊 ou_aj", "老规矩", "巴厘岛走快线", "12-01 10:00 阿俊：快线", kind="rule", about="巴厘岛")
+        for i in range(codexreply.LONG_MAX + 4):
+            decisions.add("阿俊 ou_aj", f"规矩{i}", f"内容{i}", "12-02 10:00 阿俊：好", kind="rule")
+        text = self._text("在吗")
+        self.assertIn("另有 5 条以后照做的没列", text)
+        self.assertNotIn("巴厘岛走快线", text)
+        self.assertIn("巴厘岛走快线", self._text("巴厘岛那票"), "跟这次对得上的不被砍")
+
+    def test_few_decisions_unchanged(self):
+        a, _ = decisions.add("阿俊 ou_aj", "渠道", "走慢线", "12-14 10:00 阿俊：慢线", kind="once")
+        text = self._text("在吗")
+        self.assertIn(f"#{a}〔本次〕", text)
+        self.assertNotIn("另有", text)
+
+
+class DocRefsTest(unittest.TestCase):
+    """决定作废了，经验里还写着照它走"""
+
+    def test_after_drop_lists_lines(self):
+        import os, tempfile
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "codex", "手册"))
+            with open(os.path.join(root, "codex", "经验.md"), "w", encoding="utf-8") as f:
+                f.write("| 巴厘岛 | 走快线 | 阿俊，决定 #675 |\n| 别的 | 决定 #6751 |\n在办 #675 不算\n")
+            with open(os.path.join(root, "codex", "手册", "x.md"), "w", encoding="utf-8") as f:
+                f.write("（决定 #12、#675）\n")
+            got = decisions.after(["decision", "drop", "675", "--reason", "被退了"], root)
+            self.assertIn("codex/经验.md:1", got)
+            self.assertIn("codex/手册/x.md:1", got)
+            self.assertNotIn("经验.md:2", got)
+            self.assertNotIn("经验.md:3", got)
+            self.assertIn("经验.md:1", decisions.after(["decision", "drop", "--reason", "3", "675"], root))
+            self.assertIn("经验.md:1", decisions.after(["decision", "add", "--who", "x", "--replaces", "675"], root))
+            self.assertIn("经验.md:1", decisions.after(["decision", "add", "--replaces=675"], root))
+            for argv in (["decision", "drop", "9", "--reason", "x"], ["decision", "add", "--who", "x"], ["decision", "list"], ["todo", "drop", "675"]):
+                self.assertEqual(decisions.after(argv, root), "")
+        self.assertEqual(decisions.after(["decision", "drop", "675"], "/nonexistent"), "", "服务端没有手册，不出声")
+
+
 class KindTest(unittest.TestCase):
     """本次 / 以后 / 分工三类；本次随在办作废；分工按事查，不管是谁说的"""
     def setUp(self):
@@ -203,7 +297,7 @@ class KindTest(unittest.TestCase):
         """他这次只说「赶紧发」，国家写在他的在办里，也要带上"""
         decisions.add("阿俊 ou_aj", "巴厘岛渠道", "巴厘岛带电灯走顺丰航空件-特货", "12-17 14:50 阿俊：选这个", kind="rule", about="巴厘岛")
         seen = {}
-        def fake(keys, heading=None, text=None, background=None, pre=None):
+        def fake(keys, heading=None, text=None, background=None, pre=None, **kw):
             seen["text"] = f"{text} {background}"
             return []
         item = {"name": "阿初", "open_id": "ou_ac", "chat_id": "oc_ac", "new": [{"text": "赶紧发"}]}
