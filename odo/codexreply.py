@@ -190,6 +190,9 @@ def commit_notes(what, root=ROOT):
                                 capture_output=True, text=True, timeout=30)
             if st.returncode or not st.stdout.strip():
                 return False
+            # 只留真有改动的：空目录（新装的还没收录能力，.agents/skills 里没文件）git commit 不认，会连累这一次都交不上
+            paths = [p for p in paths if subprocess.run(["git", "status", "--porcelain", "--", p], cwd=root,
+                                                        capture_output=True, text=True, timeout=30).stdout.strip()]
             c = subprocess.run(["git", "commit", "-q", "-m", f"docs(codex): Codex 自记在办 / 学到的 / 经验 / 定时任务（{what}）", "--", *paths],
                                cwd=root, capture_output=True, text=True, timeout=60)
             if c.returncode:
@@ -428,6 +431,25 @@ def flow_line(item):
     prefixes = "、".join((systems.get(x) or {}).get("flow", x) for x in systems.all_systems())
     return (f"回话用 --flow {flow}.reply；事情是别的系统的就用那个系统的 <前缀>.reply（{prefixes}），"
             "哪个系统都不沾用 odo.reply。主动找人用 <前缀>.<用途>。flow 只用来统计和审计，不改你是谁。")
+
+
+def owner_time_lines(now=None):
+    """主人不在北京时间（odo.config.json 的 owner.timezone）：他说的、对他说的时间按他那边算，命令和任务里的照旧写北京时间。
+    新装试出来的：只在人设里写一句「用他的本地时间」不够，「明天早上 9 点提醒我」照样排成北京 9 点。填错的时区名当没填，doctor 会报"""
+    if not botconfig.OWNER_TZ:
+        return []
+    now = now or datetime.datetime.now(_BJ)
+    try:
+        from zoneinfo import ZoneInfo
+        there = now.astimezone(ZoneInfo(botconfig.OWNER_TZ))
+    except Exception:
+        return []
+    gap = (there.utcoffset() - now.astimezone(_BJ).utcoffset()).total_seconds() / 3600
+    if not gap:
+        return []
+    return [f"【{botconfig.OWNER_NAME}的时间】他在 {botconfig.OWNER_TZ}，那边现在 {there:%m-%d %H:%M}（北京时间 {now.astimezone(_BJ):%m-%d %H:%M}，那边比北京{'早' if gap > 0 else '晚'} {abs(gap):g} 小时）。"
+            "他说的「今晚」「明天早上 9 点」都是他那边的；跟他说时间也写他那边的，不用标时区。"
+            "命令参数、在办和定时任务的 schedule 只认北京时间，写之前先换算，日期也要跟着换。", ""]
 
 
 def build_person_prompt(item, dry=False, resumed=False):
@@ -1129,7 +1151,7 @@ def build_owner_prompt(item, dry=False, resumed=False):
     if rp.get("flow") == "odo.review":  # 复核拿不准、问他发不发的那条
         lines += ["这是复核没定、问他发不发的那条，编号在那条的 #数字里。他说放行：`python3 -m odo review approve <编号>`（他让改字就写好正文用 --text-file）；"
                   "说不发：`review drop <编号>`。看返回 status=sent 才算发出去，再回他一句。他没说清就问，别替他定。", ""]
-    lines += image_lines(item)
+    lines += image_lines(item) + owner_time_lines()
     lines += ["照他说的办：让你去找谁确认、改用哪份资料、纠正了哪条事实，就按手册去办到底；他说的和手册打架、或者没说清楚，回他一句问清楚。",
               "他纠正的事实和定的新规矩，记进 codex/学到的.md（原话 + 北京时间）；没办完要跟进的用 `python3 -m odo todo add` 建在办（已有就 `todo note`），跟单细节记 codex/随手记.md。",
               f"回他用 send-note --to {item['chat_id']} --reply-to {item['last_message_id']}，一两句说清你接下来做什么或做完了什么。"]
@@ -2306,7 +2328,7 @@ def run_job(meta, body, at, dry=False):
 
     def prompt_for(resumed):  # 续接同一天的对话：开场和速查卡上文已经有了，不再贴（12-05 额度复查）
         return "\n".join(_intro("job", default, resumed=resumed, about=body, system_doc=_system_doc(meta.get("system")),
-                                name=name, head=head, ref=ref)) + "\n\n" + body + "\n".join(pre_lines)
+                                name=name, head=head, ref=ref)) + "\n\n" + "\n".join([*owner_time_lines(), body]) + "\n".join(pre_lines)
     code, thread, final = run_codex(prompt_for(bool(session)), session, dry, tag=f"job-{name}", name=tname, effort=meta.get("effort"), model=meta.get("model"))
     if code == 2 and session:  # 一个任务一条长期对话，被 Codex 应用占着就另开一条「续」
         tname = _continued(tname)
@@ -2862,6 +2884,7 @@ def build_person_todos_prompt(group, quiet_until=None, night=False):
     systems_in = {t.get("system") for t in group}
     parts += opening_lines("todo", "\n".join(_todo_about(t) for t in group),
                            _system_doc(systems_in.pop()) if len(systems_in) == 1 else None) + [""]
+    parts += owner_time_lines()
     if night:
         parts += [f"现在是下班时间，下面 {len(group)} 件在办标了「夜里可跑」，都是 **{who}** 的。这一轮**只自查、办已经确认过的单，不给任何人发消息**"
                   "（包括审批人、第三方、主人），不加急、不贴表情、不发卡片和邮件；发送命令会被拦（退出码 4），别换别的办法发。"

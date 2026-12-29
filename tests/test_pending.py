@@ -559,6 +559,19 @@ class CommitNotesTest(unittest.TestCase):
             files = g("-c", "core.quotepath=false", "show", "--name-only", "--format=", "HEAD").split()
             self.assertEqual(sorted(files), ["codex/jobs/new.md", "codex/sop草稿/样品.md"])
             self.assertIn("other.txt", g("diff", "--cached", "--name-only"))
+            # 新装的还没收录能力，.agents/skills 是空目录：git 不认这个路径，不能连累别的也交不上
+            os.makedirs(os.path.join(d, ".agents", "skills"))
+            with open(os.path.join(d, "codex/jobs/new.md"), "a", encoding="utf-8") as f:
+                f.write("y\n")
+            with mock.patch.object(codexreply, "log"):
+                self.assertTrue(codexreply.commit_notes("有空目录", root=d))
+            self.assertEqual(g("show", "--name-only", "--format=", "HEAD").split(), ["codex/jobs/new.md"])
+            # 目录还在、里面的文件都删了：删除也要交上
+            os.remove(os.path.join(d, "codex/jobs/a.md"))
+            os.remove(os.path.join(d, "codex/jobs/new.md"))
+            with mock.patch.object(codexreply, "log"):
+                self.assertTrue(codexreply.commit_notes("任务删光了", root=d))
+            self.assertEqual(sorted(g("show", "--name-only", "--format=", "HEAD").split()), ["codex/jobs/a.md", "codex/jobs/new.md"])
 
 
 class ReplyDelayTest(unittest.TestCase):

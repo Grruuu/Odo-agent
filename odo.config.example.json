@@ -10,7 +10,9 @@
     "lang_en_intro": "I'm Xiaocheng, an AI coworker"
   },
   "owner": {
-    "name": "张三"
+    "name": "张三",
+    "_timezone": "主人不在北京时间的填时区名，如 America/Los_Angeles；北京时间留空",
+    "timezone": ""
   },
   "runtime": {
     "_model_proxy": "Codex 的模型请求走本机代理时填 host:port（要和 ~/.codex/config.toml 的 openai_base_url 一致），直连留空",

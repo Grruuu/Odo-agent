@@ -70,6 +70,13 @@ def checks(fix=False, send_test=False):
     else:
         add(BAD, "odo.config.json", "还没有：照 odo.config.example.json 生成一份（SETUP_FOR_AI.md 第 2 步）")
     from . import identity
+    if botconfig.OWNER_TZ:
+        try:
+            from zoneinfo import ZoneInfo
+            ZoneInfo(botconfig.OWNER_TZ)
+            add(OK, "主人的时区", botconfig.OWNER_TZ)
+        except Exception:
+            add(BAD, "主人的时区", f"不认识「{botconfig.OWNER_TZ}」：owner.timezone 要填 America/Los_Angeles 这种写法")
     if botconfig.MOODS:
         add(OK, "状态尾标", "、".join(f"{k}{v[0]}" for k, v in botconfig.MOODS.items()))
     persona = os.path.join(botconfig.ROOT, "docs", "persona.md")

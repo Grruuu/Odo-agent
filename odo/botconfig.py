@@ -42,6 +42,7 @@ DEFAULTS = {
     "no_contact": {},
     "owner": {
         "name": "主人",                # 机器人的主人怎么称呼（提示里「交给 XX」）
+        "timezone": "",                # 主人不在北京时间的填时区名，如 "America/Los_Angeles"：他说的「明早 9 点」按他那边算。空 = 北京时间
     },
     "style": {
         # 状态尾标：发消息时 --mood <key> 在末尾加一个符号。默认不开（{}）。
@@ -78,6 +79,7 @@ BOT = CFG["bot"]
 NAME = BOT["name"] or "Odo"
 SLUG = re.sub(r"[^a-z0-9-]", "", (BOT["slug"] or NAME).lower()) or "odo"
 OWNER_NAME = CFG["owner"]["name"] or "主人"
+OWNER_TZ = str(CFG["owner"].get("timezone") or "").strip()
 MOODS = {k: tuple(v) for k, v in (CFG["style"]["moods"] or {}).items()}
 PRIVATE_CHATS = tuple(str(x) for x in (CFG["privacy"].get("count_only") or ()))
 MOOD_GAP = int(float(CFG["style"].get("mood_cooldown_hours") or 0) * 3600)
