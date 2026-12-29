@@ -1,0 +1,36 @@
+{
+  "_说明": "复制成 odo.config.json 再改。以 _ 开头的键是注释，程序不读。凭证不写在这里，写在 ~/.config/feishu/<slug>.env。",
+  "bot": {
+    "name": "小橙",
+    "slug": "xiaocheng",
+    "signature": "小橙 · 张三的 AI 同事",
+    "intro": "我是小橙",
+    "tagline": "查东西、跑流程、盯进度、找人问事，丢给我就行。我是 AI，办事用的是你自己的权限",
+    "manual_url": "",
+    "lang_en_intro": "I'm Xiaocheng, an AI coworker"
+  },
+  "owner": {
+    "name": "张三"
+  },
+  "runtime": {
+    "_model_proxy": "Codex 的模型请求走本机代理时填 host:port（要和 ~/.codex/config.toml 的 openai_base_url 一致），直连留空",
+    "model_proxy": "",
+    "disable_mcp": [],
+    "disable_plugins": []
+  },
+  "style": {
+    "_moods": "状态尾标，默认不开。例：{\"done\": [\"✅\", \"办完了\"], \"waiting\": [\"⏳\", \"在等对方\"]}",
+    "moods": {},
+    "mood_cooldown_hours": 3
+  },
+  "privacy": {
+    "_count_only": "带教审计里只计数、不摘正文的私聊：写名字或 chat_id",
+    "count_only": [],
+    "_source_roots": "哪些目录算项目源码、不许发给别人；空 = 本仓库的上一级目录",
+    "source_roots": []
+  },
+  "_contact_consent": "替某人去找别的同事之前要先经他点头的名单，格式见 odo/consent.py 开头",
+  "contact_consent": {},
+  "_no_contact": "不主动去找的人、改找谁，格式见 odo/nocontact.py 开头",
+  "no_contact": {}
+}

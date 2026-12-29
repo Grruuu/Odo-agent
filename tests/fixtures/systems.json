@@ -1,0 +1,23 @@
+{
+  "crm": {
+    "label": "CRM",
+    "desc": "示例系统 A（测试用）",
+    "repo": "/tmp/odo-test-systems/crm",
+    "handbook": "odo/手册.md",
+    "flow": "crm",
+    "groups": []
+  },
+  "oms": {
+    "label": "OMS",
+    "desc": "示例系统 B（测试用）",
+    "repo": "/tmp/odo-test-systems/oms",
+    "handbook": "odo/手册.md",
+    "flow": "oms",
+    "groups": [
+      "oc_testgroupq0000000000000000000001",
+      "oc_testgroupq0000000000000000000002",
+      "oc_testgroupq0000000000000000000003",
+      "oc_testgroupw0000000000000000000004"
+    ]
+  }
+}

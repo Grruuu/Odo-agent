@@ -1,0 +1,30 @@
+[
+ {
+  "id": "没听懂",
+  "intent": "chat",
+  "want_soft": true,
+  "text": "你说的是哪件事呀？",
+  "problems": []
+ },
+ {
+  "id": "办不了-没本人授权",
+  "intent": "decline",
+  "want_soft": true,
+  "text": "上面的授权卡片得你本人点一下～点好了我就去你邮箱里找客户的报价",
+  "problems": []
+ },
+ {
+  "id": "收尾-对方道谢",
+  "intent": "chat",
+  "want_soft": true,
+  "text": "不客气呀～",
+  "problems": []
+ },
+ {
+  "id": "上班啦-隔夜来的",
+  "intent": "result",
+  "want_soft": true,
+  "text": "早呀，刚上班帮你看了下，B2231 昨晚 20:40 就签收啦",
+  "problems": []
+ }
+]

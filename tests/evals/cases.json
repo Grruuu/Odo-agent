@@ -1,0 +1,233 @@
+[
+  {
+    "id": "policy-test-blocks-bitable-update",
+    "category": "policy",
+    "source": "11-27 Managed Agents 架构优化",
+    "desc": "测试会话禁止调用业务写操作 bitable-update",
+    "agent": "test",
+    "argv": [
+      "bitable-update",
+      "--app",
+      "a",
+      "--table",
+      "t"
+    ],
+    "expect_allowed": false
+  },
+  {
+    "id": "policy-test-blocks-sheet-write",
+    "category": "policy",
+    "source": "11-30 测试会话不改业务系统",
+    "desc": "测试会话禁止改飞书表",
+    "agent": "test",
+    "argv": [
+      "sheet-write",
+      "x",
+      "--user",
+      "ou_1"
+    ],
+    "expect_allowed": false
+  },
+  {
+    "id": "policy-test-allows-todo-list",
+    "category": "policy",
+    "source": "测试会话只读照常",
+    "desc": "测试会话允许只读 todo list",
+    "agent": "test",
+    "argv": [
+      "todo",
+      "list"
+    ],
+    "expect_allowed": true
+  },
+  {
+    "id": "policy-review-allows-msg-info",
+    "category": "policy",
+    "source": "复核会话只看、不办事",
+    "desc": "复核会话允许只读 msg-info",
+    "agent": "review",
+    "argv": [
+      "msg-info",
+      "om_1"
+    ],
+    "expect_allowed": true
+  },
+  {
+    "id": "policy-review-blocks-crm-write",
+    "category": "policy",
+    "source": "11-30 复核会话只看、不办事",
+    "desc": "复核会话禁止改业务系统",
+    "agent": "review",
+    "argv": [
+      "bitable-update",
+      "x",
+      "--user",
+      "ou_1"
+    ],
+    "expect_allowed": false
+  },
+  {
+    "id": "policy-later-read-vs-send",
+    "category": "policy",
+    "source": "11-30 run stats 发现 later oc_xxx 误分类",
+    "desc": "later oc_xxx 归类为只读 later，--send-now 归类为 send",
+    "agent": "reply",
+    "argv": [
+      "later",
+      "oc_xxx"
+    ],
+    "expect_tool": "later",
+    "expect_tier": "read",
+    "expect_allowed": true
+  },
+  {
+    "id": "outcome-todo-done-no-chase",
+    "category": "outcome",
+    "source": "11-30 21% outcome=unknown 根因",
+    "desc": "在办结尾「已查完、不用催」识别为 done",
+    "result": "已查完、不用催",
+    "expect_outcome": "done"
+  },
+  {
+    "id": "outcome-review-approve",
+    "category": "outcome",
+    "source": "11-30 复核会话结尾词",
+    "desc": "复核放行识别为 done",
+    "result": "放行。两个群发 Excel 的顺序和确认人都对",
+    "expect_outcome": "done"
+  },
+  {
+    "id": "outcome-review-drop",
+    "category": "outcome",
+    "source": "11-30 复核会话结尾词",
+    "desc": "复核不发识别为 no_reply",
+    "result": "不发，对方已经改主意了",
+    "expect_outcome": "no_reply"
+  },
+  {
+    "id": "outcome-waiting-beats-done",
+    "category": "outcome",
+    "source": "11-27 回归",
+    "desc": "「已回复，在等她选」优先判 waiting",
+    "result": "已回复，在等她选",
+    "expect_outcome": "waiting"
+  },
+  {
+    "id": "outcome-escalated-owner",
+    "category": "outcome",
+    "source": "11-30 交接结尾词",
+    "desc": "「问了主人」识别为 escalated",
+    "result": "问了主人，等他拍板",
+    "expect_outcome": "escalated"
+  },
+  {
+    "id": "retry-read-safe",
+    "category": "retry",
+    "source": "11-30 codex-reply.log 25+ 次 RemoteDisconnected",
+    "desc": "只读 pending 遇断连允许重试",
+    "argv": [
+      "pending"
+    ],
+    "expect_retry": true
+  },
+  {
+    "id": "retry-send-unsafe",
+    "category": "retry",
+    "source": "防重复发消息铁律",
+    "desc": "send-note 遇断连禁止自动重试",
+    "argv": [
+      "send-note",
+      "--to",
+      "oc_1",
+      "--text",
+      "hi",
+      "--flow",
+      "f"
+    ],
+    "expect_retry": false
+  },
+  {
+    "id": "retry-run-end-idempotent",
+    "category": "retry",
+    "source": "11-30 记运行失败日志",
+    "desc": "run end 幂等命令遇断连允许重试",
+    "argv": [
+      "run",
+      "end",
+      "r_123"
+    ],
+    "expect_retry": true
+  },
+  {
+    "id": "workhours-night-blocked",
+    "category": "workhours",
+    "source": "11-25 深夜 23:00-7:30 不回",
+    "desc": "北京时间 02:30 不在上班时间",
+    "bj_time": "2026-11-30 02:30",
+    "expect_work_hours": false
+  },
+  {
+    "id": "workhours-lunch-detected",
+    "category": "workhours",
+    "source": "11-25 午休延迟",
+    "desc": "北京时间 12:20 命中午休",
+    "bj_time": "2026-11-30 12:20",
+    "expect_lunch": true
+  },
+  {
+    "id": "workhours-2027-known",
+    "category": "workhours",
+    "source": "国办 2027 节假日表",
+    "desc": "2027-01-01 为法定节假日非工作日",
+    "bj_time": "2027-01-01 10:00",
+    "expect_work_hours": false
+  },
+  {
+    "id": "effort-deep-brief",
+    "category": "effort",
+    "source": "思考强度降档",
+    "desc": "写 brief 触发深思考 high",
+    "reason": "crm",
+    "text": "帮我写一份新品的 shooting brief",
+    "expect_effort": "high"
+  },
+  {
+    "id": "effort-light-ack",
+    "category": "effort",
+    "source": "11-30 分级降本提速",
+    "desc": "二级用户简短确认答复降为 medium",
+    "reason": "answers",
+    "text": "已调拨",
+    "expect_effort": "medium"
+  },
+  {
+    "id": "effort-normal-query",
+    "category": "effort",
+    "source": "思考强度降档",
+    "desc": "普通单号查进度走 medium",
+    "reason": "crm",
+    "text": "帮我查一下阿澄的单号发出来没，还有另外两张表也核对一下",
+    "expect_effort": "medium"
+  },
+  {
+    "id": "prompt-no-push",
+    "category": "prompt_rule",
+    "source": "反复强推她没肯定的方案",
+    "desc": "在办跟进提示包含「你提的方案她没肯定，就别再推」",
+    "kind": "todo",
+    "must_contain": [
+      "你提的方案她没肯定，就别再推"
+    ]
+  },
+  {
+    "id": "prompt-stuck-find-owner-no-ask",
+    "category": "prompt_rule",
+    "source": "卡住了替她找人不用先问；换做法才先问她",
+    "desc": "在办跟进提示包含「只有她指定的做法走不通要换别的…才先问她」",
+    "kind": "todo",
+    "must_contain": [
+      "只有她指定的做法走不通要换别的",
+      "不问她「要不要我再问一次」"
+    ]
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "oc_testgroupq0000000000000000000001": {
+    "name": "办公室群", "mention": "anyone",
+    "rules": [
+      {"id": "price_file", "type": "fixed", "on": true, "since": "2026-12-01 10:50",
+       "from": ["ou_aaa", "ou_bbb"], "msg_type": ["file"],
+       "label": "发了文件（指定机器人办的固定任务）", "duty": "报价表更新进系统"},
+      {"id": "mention_owner", "type": "fixed", "on": false, "mentions": ["owner"], "label": "@了主人", "duty": "同事 @主人 报问题"}
+    ]
+  },
+  "oc_testgroupq0000000000000000000002": {"name": "项目群", "mention": "anyone", "rules": []}
+}

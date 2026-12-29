@@ -1,0 +1,19 @@
+# 双机模式（可选）：服务（长连接、收发、授权回调）放在一台常开的服务器上，Mac 只跑 codex-reply。
+#   起：docker compose -f compose.yml up -d --build    停：down（数据在 ./data，不会丢）
+# Mac 上在 ~/.config/feishu/<slug>.env 里配 ODO_HUB_URL=http://<服务器>:18765 和 ODO_HUB_TOKEN（和这边 odo.env 里的一致），
+# 命令就会转到这里执行。服务器上的 odo.env 要有 ODO_HUB=1、ODO_HUB_TOKEN、飞书应用凭证。
+name: odo-hub
+services:
+  odo:
+    build: .
+    image: odo-hub:latest
+    restart: unless-stopped
+    stop_grace_period: 35s   # 停机先把手上的命令做完（odo/drain.py）
+    env_file: ./odo.env
+    volumes:
+      - ./data:/data
+    ports:
+      - "18765:8765"
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g   # 常驻就占 330–400 MB，512m 忙时会碰顶

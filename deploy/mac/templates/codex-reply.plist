@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.__SLUG__.codex-reply</string>
+  <key>ProgramArguments</key>
+  <array><string>__ROOT__/scripts/run-codex-reply.sh</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <!-- kickstart -k / bootout 发 SIGTERM 后最多等这么久就 SIGKILL；用户级服务 launchd 最多给 60 秒（写再大也按 60）。
+       所以重启用 python3 -m odo codex-reply &#45;&#45;restart：进程自己跑完手上的轮次再退，不受这个限制；被强杀的下次启动接着办 -->
+  <key>ExitTimeOut</key><integer>60</integer>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/__SLUG__/codex-reply.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/__SLUG__/codex-reply.log</string>
+</dict>
+</plist>

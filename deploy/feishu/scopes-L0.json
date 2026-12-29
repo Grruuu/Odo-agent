@@ -1,0 +1,16 @@
+{
+  "scopes": {
+    "tenant": [
+      "im:message",
+      "im:message:send_as_bot",
+      "im:message:readonly",
+      "im:message.p2p_msg:readonly",
+      "im:message.group_at_msg:readonly",
+      "im:chat:readonly",
+      "im:resource",
+      "contact:user.base:readonly",
+      "contact:user.id:readonly"
+    ],
+    "user": []
+  }
+}
