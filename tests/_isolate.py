@@ -14,6 +14,7 @@ os.environ["ODO_LOCAL"] = "1"
 os.environ["ODO_SYSTEMS_FILE"] = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "systems.json")  # 测试用的示例系统
 os.environ["ODO_GROUPS_FILE"] = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "groups.json")
 os.environ["ODO_CONFIG"] = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "odo.config.json")   # 不读本机的机器人设定
+os.environ["ODO_SCOPES_L2"] = "1"  # 第二批权限当成已经开通，没开通时的样子在 test_scopes_l2 里另起进程看
 os.environ["ODO_TODO_PREFETCH"] = "0"  # 在办提示不真去 digest 提的人单聊（codexreply.todo_chat_lines），要测它的自己开
 os.environ["ODO_FRONTDESK_DELAY"] = "0"  # 前台不真等半分钟再招呼
 os.environ["ODO_BUSY"] = "0"  # 「在忙」时段按日期随机，单测里关掉，要测的自己开

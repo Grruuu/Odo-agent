@@ -41,6 +41,7 @@ SUB = {
     "run": ({"list", "show", "sent", "sessions", "stats"}, "read", "write"),
     "codex-health": ({"status", "history"}, "read", "write"),
     "meeting": ({"rooms", "list", "status"}, "read", "business"),
+    "lark": ({"commands", "read", "status", "list"}, "read", "business"),  # run：用提的人本人的身份跑 lark-cli 的表格命令，改和删先发确认卡
     "roster": ({"list"}, "read", "write"),  # 智能体名单：记一位，发出去的名单卡跟着改
 }
 # 子命令自己另定一档的（不是读、也不是这个命令的默认档）
@@ -53,16 +54,16 @@ TOOL_TIER = {
     # 只读
     **{c: "read" for c in ("digest", "history", "who", "emoji-usage", "pending", "picked-up", "reply-closed", "discover-check", "reports",
                            "knowledge", "knowledge-read", "user-search", "user-scan",
-                           "workday", "codex-memory", "codex-audit", "teach-audit", "tone-check", "doctor", "msg-image", "msg-file", "doc-media", "drive-file", "doc-export",
+                           "workday", "codex-memory", "codex-audit", "teach-audit", "tone-check", "doctor", "msg-image", "msg-file", "chat-pack", "doc-media", "drive-file", "doc-export",
                            "usermail-attachment", "web-read", "make-docx", "query-result-show",
                            "bitable-write", "bitable-read", "bitable-workflows", "bitable-workflow-status", "watch-probe", "msg-info", "chat-bots", "bot-search")},
     # 改 Odo 自己的东西
-    **{c: "write" for c in ("thinking", "react", "ack", "done", "think", "report", "handoff", "sync", "add-chat")},
+    **{c: "write" for c in ("thinking", "react", "ack", "done", "think", "report", "handoff", "sync", "add-chat", "doc-publish")},
     # 对人说话
     **{c: "send" for c in ("roster-post", "send-note", "send-card", "send-text", "send-raw", "send-image", "send-file", "send-choice", "choice",
                            "edit-note", "card-restyle", "urgent", "chat-rename", "chat-create", "bot-line", "chat-avatar", "query", "query-result", "mail-connect", "auth-card", "secret-card", "task-create")},
     # 改业务系统
-    **{c: "business" for c in ("confirm-all", "bitable-update", "bitable-add", "bitable-delete", "bitable-split", "bitable-workflow-create", "bitable-workflow-update", "bitable-workflow-disable", "sheet-fill", "sheet-write", "sheet-update", "sheet-copy-col", "chat-todo")},
+    **{c: "business" for c in ("confirm-all", "bitable-update", "bitable-add", "bitable-delete", "bitable-split", "bitable-workflow-create", "bitable-workflow-update", "bitable-workflow-disable", "sheet-fill", "sheet-write", "sheet-update", "sheet-copy-col", "sheet-copy", "base-build", "chat-todo")},
     # 收不回的
     "recall": "confirm",
 }
@@ -133,7 +134,7 @@ def _user_arg(argv):
     return _opt_arg(argv, "--user")
 
 
-PERSON_SCOPED = {"msg-image"}  # 只读，但按 --user 的权限取数：替谁办就只能用谁。自己加的这类命令登记在这里
+PERSON_SCOPED = {"msg-image", "chat-pack"}  # 只读，但按 --user 的权限取数：替谁办就只能用谁。自己加的这类命令登记在这里
 
 
 def person_check(argv, subject, also=()):
@@ -156,7 +157,8 @@ STRICT = {}
 #   OWN_ONLY = {"crm call": ("CRM", "crm auth-card")}
 OWN_ONLY = {}
 # 私聊里只能用对方本人的身份、一律真拦的命令（工具名照 tool_of 的写法，如「crm run」）
-SELF_ONLY = set()
+# 群里、在办、定时由 larkrun.check_said 核对 --message 是不是本人发的
+SELF_ONLY = {"lark read", "lark run"}
 
 
 def own_check(argv, agent, subject, case):

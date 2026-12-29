@@ -12,3 +12,4 @@
   - 接一个业务系统：`docs/ADD_SYSTEM_FOR_AI.md`
   - 调说话风格：`docs/TUNE_TONE_FOR_AI.md`
   - 教它一件事、纠正一次：`docs/TEACH_FOR_AI.md`
+  - 搭手册、写 SOP、规则写了它不照做：`docs/HANDBOOK_FOR_AI.md`

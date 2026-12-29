@@ -43,7 +43,19 @@
 | 怎么称呼人、怎么 @ 人 | [codex/说话.md](codex/说话.md) | `odo/callname.py`、`odo/atnames.py` |
 | 对方请假、下班、在忙 | [codex/手册.md](codex/手册.md) | `odo/leave.py`、`odo/workhours.py`、`odo/frontdesk.py` |
 | 急件、催人、替人问话先经本人同意 | [codex/手册.md](codex/手册.md) | `odo/rush.py`、`odo/consent.py` |
+| 他说得短它也说得短，先说是哪件事 | [codex/语气.md](codex/语气.md) | `odo/shortreply.py` |
 | 改完规则有没有变差 | [codex/回归/语气.json](codex/回归/语气.json) | `odo/tonecheck.py` |
+
+## 干活的那一层
+
+| 管什么 | 规则 | 代码 |
+|---|---|---|
+| 手册怎么写、规则怎么被它读到、SOP 怎么入库 | [docs/HANDBOOK_FOR_AI.md](docs/HANDBOOK_FOR_AI.md) | `odo/rulecard.py`、`odo/abilities.py` |
+| 系统说办不了，怎么接着把事办成 | [codex/手册/系统办不了的你接着办.md](codex/手册/系统办不了的你接着办.md) | |
+| 自带的 23 张能力卡：在办、找人问事、找资料、改表、订会、发信…… | [odo/seeds/abilities/](odo/seeds/abilities/) | `odo/abilities.py` |
+| 改飞书表格：改格子、标红、下拉、复制整张表、搭多维表格和仪表盘 | [codex/手册/飞书表格.md](codex/手册/飞书表格.md) | `odo/sheetupdate.py`、`odo/sheetcopy.py`、`odo/basebuild.py` |
+| 上面没有的表格操作，用同事本人的身份办，改和删先确认 | [codex/手册/飞书表格.md](codex/手册/飞书表格.md) | `odo/larkrun.py` |
+| 三份编好的 SOP：办一件事、几个人各办一段、到点自己跑 | [codex/sop草稿/范例/](codex/sop草稿/范例/) | |
 
 ## 装好以后，想让它多会点东西
 
@@ -60,6 +72,10 @@
 **教它一件事、纠正一次**
 
 > 照 docs/TEACH_FOR_AI.md 教它：以后 <遇到什么情况> 要 <怎么做>，不要 <怎么做>。
+
+**搭你们自己的手册、写一份 SOP**
+
+> 照 docs/HANDBOOK_FOR_AI.md，把 <哪件事> 写成一份 SOP。我们现在是这么办的：<讲一遍，或贴文档链接>。缺的你问我，写完先给我看。
 
 **更新到最新**
 
@@ -83,13 +99,15 @@
 |---|---|
 | `odo.config.json` | 机器人的名字、主人称呼、签名（从 `odo.config.example.json` 复制，不进 git） |
 | `docs/persona.md` | 人设：它是谁、什么性格 |
-| `codex/` | 它回人时读的手册、说话方式、样本、定时任务（`codex/jobs/`）、考题（`codex/回归/`） |
+| `codex/` | 它回人时读的手册、说话方式、样本、定时任务（`codex/jobs/`）、SOP 草稿和范例（`codex/sop草稿/`）、考题（`codex/回归/`） |
 | `agents/` | 每类会话（私聊、群聊、在办、定时……）的开场白和能用的命令档位 |
 | `odo/` | 代码：飞书收发、代回进程、命令行 |
 | `odo/systems.json`、`odo/groups.json` | 接了哪些业务系统、群里听什么（默认都空） |
 | `persona/` | 拟人这一层的独立版：规则、检查工具、考题 |
-| `deploy/feishu/` | 飞书权限导入 JSON（L0 起步、L1 全功能） |
+| `deploy/feishu/` | 飞书权限导入 JSON（L0 起步、L1 全功能、L2 改表格结构和回邮件，可选） |
 | `docs/FAQ_FOR_AI.md` | 说明书：按现象找解法，给 AI 翻 |
+| `docs/HANDBOOK_FOR_AI.md` | 手册和 SOP 怎么写、规则怎么被它读到 |
+| `docs/决策记录.模板.md` | 要你拍板的事怎么记（空模板） |
 | `docs/开发须知.md` | 改代码前读 |
 
 ## 常用命令
@@ -107,7 +125,9 @@ python3 -m odo --help                 # 全部命令
 
 ## 没包含什么
 
-没有任何业务系统的 SOP、接口和账号，也没有真实聊天。例句、考题、测试里的人名、单号、数字都是编的。
+- 任何业务系统的 SOP、接口、账号，谁管什么的名单。手册里跨公司通用的做事方式都在，自己公司的要照 `docs/HANDBOOK_FOR_AI.md` 写。
+- 看聊天记录、在办、能力的网页平台。这些现在用命令看（`python3 -m odo todo / ability / run / digest`）。
+- 真实聊天。例句、考题、测试、SOP 范例里的人名、单号、数字都是编的。
 
 ## 参考
 

@@ -26,7 +26,7 @@ import urllib.request
 BIN_OPTS = {"--image", "--attach"}  # 二进制文件（图片）：base64 带过去，服务那边按原样写回
 BIN_MARK = "\x00b64:"
 FILE_OPTS = {"--image", "--attach", "--body-file", "--text-file", "--content-file", "--conclusion-file", "--file", "--description-file", "--card-file"}
-LOCAL_ONLY = {"serve", "codex-reply", "codex-memory", "codex-audit", "tone-check", "doctor", "usermail-attachment", "msg-image", "msg-file", "doc-media", "drive-file", "doc-export", "workday", "make-docx", "web-read"}  # codex-reply 是本机常驻进程，自己再调 pending / send-* 转到服务端；codex-tasks 写本机 ~/.codex
+LOCAL_ONLY = {"serve", "codex-reply", "codex-memory", "codex-audit", "tone-check", "doctor", "usermail-attachment", "msg-image", "msg-file", "chat-pack", "doc-media", "drive-file", "doc-export", "workday", "make-docx", "web-read"}  # codex-reply 是本机常驻进程，自己再调 pending / send-* 转到服务端；codex-tasks 写本机 ~/.codex
 TIMEOUT = 3700  # choice / query 最多 --wait 3600
 RETRY_DELAYS = (1.0, 2.0, 3.0, 4.0)  # 覆盖发版重建容器（约 5-10 秒）和网络瞬断的重试间隔（秒）
 DRAIN_RETRY = 45                     # 服务停机收尾（最多 25 秒）加重建容器，最多等这么久

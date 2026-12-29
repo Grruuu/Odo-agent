@@ -47,7 +47,7 @@ HITS = 3                         # 对上几行算是仓库源码：一两行撞
 GREP_TIMEOUT = 20
 
 # 除了「对人说话」档的命令，这些也会把字和附件送出去
-ALSO = {"usermail"}   # 自己加了会往外送字、送附件的命令（发信、发帖、写在线文档……），登记到这里
+ALSO = {"usermail", "doc-publish", "lark"}   # 自己加了会往外送字、送附件的命令（发信、发帖、写在线文档……），登记到这里
 TEXT_FILES = {"--body-file", "--text-file", "--content-file", "--description-file", "--card-file", "--file"}
 
 _WORD = re.compile(r"^(async\s+)?(def|class|function|return|if|elif|else|for|while|with|try|except|raise|const|let|var|export|await|public|private|"

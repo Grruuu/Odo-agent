@@ -25,10 +25,12 @@ Codex 会话自动认得；待确认、不收录、取消收录的不写，Codex
     python3 -m odo ability accept|reject|retire|restore 3 [--note …]
     python3 -m odo ability list [--all] [--scope crm]
     python3 -m odo ability show 3
+    python3 -m odo ability seed          # 把自带的通用能力（odo/seeds/abilities/）收进来，`doctor --fix` 会顺手跑
 
 存在服务端的会话库里（命令自动转过去）。
 """
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -38,11 +40,11 @@ from . import owner, store
 from . import botconfig
 
 STATUS = {"candidate": "待确认", "active": "已收录", "rejected": "不收录", "retired": "已取消收录"}
-SOURCES = {"dev": "开发的", "handbook": "手册规则", "learned": "会话里学到的", "job": "定时任务"}
+SOURCES = {"dev": "开发的", "handbook": "手册规则", "learned": "会话里学到的", "job": "定时任务", "builtin": "自带的"}
 SCOPES_FIXED = {"global": "全局", "person": "个人"}  # 「主人助理」分组 12-02 并进全局
 PROMOTE_TO = ("global",)  # 加上已登记的系统；个人能力转公共只能转到这些
 LOG_KINDS = {"add": "建档", "propose": "提议", "accept": "收录", "reject": "不收录", "retire": "取消收录",
-             "restore": "恢复收录", "improve": "优化", "edit": "改写", "promote": "转公共", "hint": "建议转公共", "unhint": "不转公共"}
+             "restore": "恢复收录", "improve": "优化", "edit": "改写", "promote": "转公共", "hint": "建议转公共", "unhint": "不转公共", "seed": "自带的版本"}
 BJ = datetime.timezone(datetime.timedelta(hours=8))
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
 
@@ -322,6 +324,49 @@ def listing(include_closed=True, scope=None, with_logs=True):
     return [_row(r, with_logs) for r in _db().execute(q, args)]
 
 
+# ---- 自带的通用能力 ----
+SEEDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seeds", "abilities")
+SEED_FIELDS = ("title", "summary", "commands", "files", "body")
+
+
+def seeds(folder=SEEDS):
+    """自带的能力卡：一份一个 <slug>.md，开头四行 title / summary / commands / files，后面是正文"""
+    out = []
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".md"):
+            continue
+        with open(os.path.join(folder, name), encoding="utf-8") as f:
+            head, _, body = f.read()[4:].partition("\n---\n")
+        d = dict(line.split(":", 1) for line in head.split("\n") if ":" in line)
+        out.append({"slug": name[:-3], "body": body.strip(), **{k.strip(): v.strip() for k, v in d.items()}})
+    return out
+
+
+def _sign(d):
+    return hashlib.sha1("\n".join((d[k] or "").strip() for k in SEED_FIELDS).encode()).hexdigest()[:16]
+
+
+def seed(folder=SEEDS):
+    """没有的收录进来；主人没动过的跟着新版更新；改过的、取消收录的、不收录的都不碰。重复跑没有副作用"""
+    n = {"new": 0, "updated": 0, "kept": 0}
+    for s in seeds(folder):
+        sign, c = _sign(s), _db()
+        r = c.execute("SELECT * FROM abilities WHERE slug=? OR title=?", (s["slug"], s["title"])).fetchone()
+        if not r:
+            aid = _create("active", scope="global", source="builtin", note="自带的能力", **s)
+            n["new"] += 1
+        else:
+            last = c.execute("SELECT quote FROM ability_logs WHERE ability_id=? AND kind='seed' ORDER BY id DESC LIMIT 1", (r["id"],)).fetchone()
+            if not last or r["status"] != "active" or _sign(r) != last["quote"] or sign == last["quote"]:
+                n["kept"] += 1
+                continue
+            aid = edit(r["id"], note="自带的能力有新版", **{k: s[k] for k in SEED_FIELDS})
+            n["updated"] += 1
+        with store.tx() as c:
+            _log(c, aid, "seed", "自带的版本", sign)
+    return n
+
+
 # ---- Mac：已收录的写成 Codex 技能 ----
 SKILL_PREFIX = botconfig.SKILL_PREFIX
 
@@ -382,6 +427,9 @@ def main(a):
         if a.person:
             return json.dumps(for_person(a.person.split()), ensure_ascii=False, indent=1)
         return json.dumps(listing(include_closed=a.all, scope=a.scope, with_logs=a.json), ensure_ascii=False, indent=1)
+    if act == "seed":
+        n = seed()
+        return f"自带的能力：新收录 {n['new']} 条，更新 {n['updated']} 条，没动 {n['kept']} 条"
     if act == "promote":
         promote(a.id, a.scope, a.note)
         return f"#{a.id} 已转成{scope_label(a.scope)}能力"
@@ -425,6 +473,7 @@ def add_parser(sub):
     l.add_argument("--json", action="store_true", help="带上每条的记录（导出成 Codex 技能用）")
     l.add_argument("--person", help="只列这个人的个人能力：open_id 或名字片段，空格分开")
     ss.add_parser("show").add_argument("id")
+    ss.add_parser("seed", help="把自带的通用能力收进来；你改过的、取消收录的不碰")
     for name in ("add", "propose", "edit"):
         p = ss.add_parser(name)
         if name == "edit":

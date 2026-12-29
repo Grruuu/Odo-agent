@@ -346,6 +346,34 @@ CREATE TABLE IF NOT EXISTS user_workflows (
     target_id           TEXT        -- update / disable 改的是哪一条（wkf…）
 );
 CREATE INDEX IF NOT EXISTS idx_user_workflows_confirm ON user_workflows(confirm_message_id);
+-- 通用口子：以本人身份跑 lark-cli 的多维表、电子表格命令（larkrun.py）。写之前的原样存在 data/lark-undo/<id>.json
+CREATE TABLE IF NOT EXISTS lark_runs (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    open_id             TEXT,       -- 用谁的身份
+    message             TEXT,       -- 他让做的那条消息
+    key                 TEXT,       -- 防重：人 + 消息 + 步骤
+    title               TEXT,
+    steps               TEXT,       -- [{say, args, kind, own, confirm}]
+    reason              TEXT,
+    flow                TEXT,
+    identity            TEXT,
+    requested_by        TEXT,
+    status              TEXT,       -- pending / waiting_auth / waiting_confirm / confirmed / running / done / partial / failed / cancelled
+    need                TEXT,       -- 等哪几项授权；不为空说明等过授权
+    step                INTEGER,    -- 正在写第几步（比 result 多一步 = 写到一半）
+    result              TEXT,       -- 每步 {ok, output, check, after}
+    made                TEXT,       -- 新建出来的编号
+    told                INTEGER,    -- 结果已经写在发给他的卡片上
+    error               TEXT,
+    auth_message_id     TEXT,
+    confirm_message_id  TEXT,
+    confirmed_by        TEXT,
+    confirmed_at        INTEGER,
+    created_at          INTEGER,
+    finished_at         INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_lark_runs_confirm ON lark_runs(confirm_message_id);
+CREATE INDEX IF NOT EXISTS idx_lark_runs_message ON lark_runs(open_id, message);
 -- 表登记：同事自己的表，哪一列是什么、哪几列 Odo 办完自动填（本人点过确认才生效）
 CREATE TABLE IF NOT EXISTS sheet_profiles (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,

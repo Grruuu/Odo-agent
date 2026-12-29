@@ -203,13 +203,25 @@ def _sheet_access(token, obj, open_id):
 
 def write_private_spreadsheet(open_id, title, sheets, reason, flow, spreadsheet_token=None, identity=IDENTITY):
     """以本人身份新建（或更新）私有飞书电子表格，锁死仅本人可见、写入多分页并读回核对。
-    sheets: [{"title": "汇总", "rows": [["列1", "列2"], ["v1", "v2"]]}]"""
+    sheets: [{"title": "汇总", "rows": [["列1", "列2"], ["v1", "v2"]]}]
+    分页可以带 "header_from": {"spreadsheet": token, "sheet": sheet_id, "rows": 2}：前几行和那一页的表头同字，
+    合并、列宽、冻结、表头颜色都照搬（sheetstyle.py）"""
     if not sheets or not isinstance(sheets, list):
         raise SheetError("sheets 不能为空，每个分页要给 title 和 rows")
     for i, s in enumerate(sheets):
         if not isinstance(s, dict) or not str(s.get("title") or "").strip() or not isinstance(s.get("rows"), list):
             raise SheetError(f"第 {i + 1} 个分页缺少 title 或 rows")
+        h = s.get("header_from")
+        if h is not None and not (isinstance(h, dict) and h.get("spreadsheet") and h.get("sheet")
+                                  and isinstance(h.get("rows"), int) and 1 <= h["rows"] <= 10):
+            raise SheetError(f"「{s['title']}」的 header_from 要给 spreadsheet、sheet 和 rows（表头几行，1–10）")
     token = _token(open_id, reason, flow, identity=identity, write=True)
+    from . import sheetstyle
+    heads = {}
+    for i, s in enumerate(sheets):   # 表头先读好、对好字再建表，对不上就什么都不建
+        if s.get("header_from"):
+            heads[i] = sheetstyle.header(token, s["header_from"])
+            sheetstyle.check_header(heads[i], s["rows"], s["title"])
     created = False
     if spreadsheet_token:
         obj = spreadsheet_token.strip()
@@ -254,20 +266,28 @@ def write_private_spreadsheet(open_id, title, sheets, reason, flow, spreadsheet_
             chunk = norm_rows[start:start + 500]
             rng = f"{sid}!A{start + 1}:{col_name(ncols)}{start + len(chunk)}"
             _put(token, obj, [{"range": rng, "values": chunk}])
-        # 冻结首行 + 表头加粗（尽力，不阻断主流程）
-        try:
-            userauth._ureq(token, "POST", f"/sheets/v2/spreadsheets/{obj}/sheets_batch_update", "冻结表头",
-                           json={"requests": [{"updateSheet": {"properties": {"sheetId": sid, "frozenRowCount": 1}}}]})
-            userauth._ureq(token, "PUT", f"/sheets/v2/spreadsheets/{obj}/style", "表头加粗",
-                           json={"appendStyle": {"range": f"{sid}!A1:{col_name(ncols)}1",
-                                                 "style": {"font": {"bold": True}, "backColor": "#F2F3F5"}}})
-        except Exception:
-            pass
+        head_bad = []
+        if idx in heads:   # 照搬别页的表头：没搬好的记下来，内容已经写进去了，不当整张失败
+            try:
+                head_bad = sheetstyle.apply_header(token, obj, sid, heads[idx])
+            except Exception as e:
+                head_bad = [f"表头样式没搬完：{str(e)[:200]}"]
+        else:
+            # 冻结首行 + 表头加粗（尽力，不阻断主流程）
+            try:
+                userauth._ureq(token, "POST", f"/sheets/v2/spreadsheets/{obj}/sheets_batch_update", "冻结表头",
+                               json={"requests": [{"updateSheet": {"properties": {"sheetId": sid, "frozenRowCount": 1}}}]})
+                userauth._ureq(token, "PUT", f"/sheets/v2/spreadsheets/{obj}/style", "表头加粗",
+                               json={"appendStyle": {"range": f"{sid}!A1:{col_name(ncols)}1",
+                                                     "style": {"font": {"bold": True}, "backColor": "#F2F3F5"}}})
+            except Exception:
+                pass
         # 读回核对首行和末行
         check_first = _get(token, obj, f"{sid}!A1:{col_name(ncols)}1")
         check_last = _get(token, obj, f"{sid}!A{nrows}:{col_name(ncols)}{nrows}")
         ok = bool(check_first) and bool(check_last) and len(check_first[0]) >= 1
-        written_tabs.append({"title": tab_title, "sheet_id": sid, "rows": nrows, "cols": ncols, "verified": ok})
+        written_tabs.append({"title": tab_title, "sheet_id": sid, "rows": nrows, "cols": ncols, "verified": ok and not head_bad,
+                             **({"header": head_bad or "已照搬"} if idx in heads else {})})
     # 新建表格删除飞书自带的空默认页
     if created and placeholder and placeholder not in {t["sheet_id"] for t in written_tabs}:
         try:

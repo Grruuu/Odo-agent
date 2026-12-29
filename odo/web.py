@@ -113,6 +113,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(code, res)
             except drain.Draining:
                 return self._send(503, {"error": "Odo 服务正在重启，这条没执行", "draining": True})
+        if p == "/hub/chat-pack":
+            from . import chatpack
+            return chatpack.serve(self, body)
         if p == "/hub/doc-media":
             from . import docmedia
             return docmedia.serve(self, body)
@@ -179,6 +182,7 @@ def serve(port=8765, open_browser=False, ws=True, mirror=False):
         ws = False
         sync.RESPOND = False
     host = "0.0.0.0" if hubauth.enabled() else "127.0.0.1"
+    boot = store.now()
     httpd = ThreadingHTTPServer((host, port), Handler)
     url = f"http://127.0.0.1:{port}/"
     print(f"后台服务：{url}api/health", flush=True)
@@ -206,10 +210,13 @@ def serve(port=8765, open_browser=False, ws=True, mirror=False):
     threading.Thread(target=sendattempts.recover, daemon=True).start()
     from . import meetings, sheetupdate, userbitable
     threading.Thread(target=userbitable.recover, daemon=True).start()
-    from . import userworkflow
+    from . import larkrun, userworkflow
     threading.Thread(target=userworkflow.recover, daemon=True).start()
+    threading.Thread(target=larkrun.recover, args=(boot,), daemon=True).start()
     threading.Thread(target=sheetupdate.recover, daemon=True).start()
     threading.Thread(target=meetings.recover, daemon=True).start()
+    from . import usermail
+    threading.Thread(target=usermail.recover, args=(boot,), daemon=True).start()  # 替本人发信发到一半被重启打断的，查清再改卡
     from . import reactions
     threading.Thread(target=reactions.sweep_loop, daemon=True).start()  # 撤超时的 Typing
     threading.Thread(target=sync.marks_loop, daemon=True).start()  # 补拉表情回应 / 已读

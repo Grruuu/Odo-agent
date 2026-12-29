@@ -120,7 +120,7 @@ def _mood(a):
 
 
 DRY_BLOCKED = {"roster-post", "send-card", "send-note", "send-text", "send-raw", "send-image", "send-file", "send-choice", "edit-note", "recall", "ack", "done",
-               "react", "bitable-update", "bitable-add", "bitable-delete", "bitable-split", "bitable-workflow-create", "bitable-workflow-update", "bitable-workflow-disable", "sheet-write", "sheet-update", "user-search", "query-result", "task-create", "secret-card", "urgent", "chat-create", "bot-line", "chat-avatar"}
+               "react", "bitable-update", "bitable-add", "bitable-delete", "bitable-split", "bitable-workflow-create", "bitable-workflow-update", "bitable-workflow-disable", "sheet-write", "sheet-copy", "base-build", "sheet-update", "doc-publish", "user-search", "query-result", "task-create", "secret-card", "urgent", "chat-create", "bot-line", "chat-avatar"}
 
 
 SPOKEN = ("send-note", "send-text", "send-card", "send-choice", "send-raw", "edit-note")
@@ -160,7 +160,8 @@ def _spoken_raw(raw):
 
 
 def _style_gate(a, text, chat=None):
-    """发给同事的消息先过说话检查（codex/说话.md）和语义层检查（odo/semantic.py）；发给主人本人的、加了 --style-ok 的不查。
+    """发给同事的消息先过说话检查（codex/说话.md）和语义层检查（odo/semantic.py）；加了 --style-ok 的不查。
+    发给主人本人的只提醒一次、不硬拦（shortreply.owner_gate），系统提醒、定时任务的汇报、卡片不看。
     说话检查（style.check）所有会话都查（主人 12-01：Claude 开发会话在群里发了一条冒号后一行一行列的，
     「格式有点奇怪」——对同事来说都是 Odo 在说话）；语义层要思考卡，只查 Codex。
     人在终端里手动发、CRM 后端这类分不清是谁的不查。edit-note 改自己那条不比。"""
@@ -172,6 +173,8 @@ def _style_gate(a, text, chat=None):
     me = {os.environ.get("FEISHU_OWNER_CHAT_ID"), os.environ.get("FEISHU_OWNER_OPEN_ID")} - {None, ""}
     to = chat or getattr(a, "to", None)
     if to in me:
+        from . import shortreply
+        shortreply.owner_gate(a, text)
         return
     problems = style.check(text, intent=getattr(a, "intent", None))
     # 「替谁问」那行小字也算
@@ -673,12 +676,18 @@ def build_parser():
     q.add_argument("--folder", default="INBOX"); q.add_argument("--sent-days", type=int, default=180)
     q.add_argument("--max-unread", type=int, default=2000)
     q = _um("send", "替他发信：先给他发确认卡片，他点「确认发送」才发")
-    q.add_argument("--to", action="append", help="收件人，可多个；「名字 <a@b.com>」也行")
+    q.add_argument("--to", action="append", help="收件人，可多个；「名字 <a@b.com>」也行；--reply-mail 不写就回原信的对方")
     q.add_argument("--cc", action="append"); q.add_argument("--bcc", action="append")
-    q.add_argument("--subject", help="主题"); q.add_argument("--body-file", required=True, help="正文文件（纯文本；--html 时是 HTML）")
+    q.add_argument("--subject", help="新写一封才要；回复、转发用原信的"); q.add_argument("--body-file", required=True, help="正文文件（纯文本；--html 时是 HTML）")
+    g = q.add_mutually_exclusive_group()
+    g.add_argument("--reply-mail", help="在这封原信上回复（usermail search / thread 给的 message_id）：接在原往来下面、附原文")
+    g.add_argument("--forward-mail", help="转发这封原信（连它的附件），要写 --to")
+    q.add_argument("--no-quote", action="store_true", help="不附原文，照样接在原往来下面")
+    q.add_argument("--others-ok", action="append", help="原文里还有别人的邮箱、本人说可以给对方看的：写那个地址，可多个")
     q.add_argument("--once-key", action="append", help="这件事只能发一次（长期有效），可多个；等点、发了、点了先不发都算用过")
     q.add_argument("--again", action="store_true", help="上次他点了「先不发」，这次明确说要发")
     q.add_argument("--html", action="store_true")
+    q.add_argument("--signature", help="带他邮箱里叫这个名字的签名；不写带他在飞书设的默认签名。对不上就不出卡，不换成别的")
     q.add_argument("--attach", action="append", help="附件文件，可多个")
     q.add_argument("--attach-name", action="append", help="附件显示的文件名，和 --attach 一一对应（不给就用文件名）")
     q.add_argument("--identity", default=identity.FOOT); q.add_argument("--flow", default="odo.mail_send")
@@ -687,6 +696,13 @@ def build_parser():
     _in_thread(q)
     q = _um("to-thread", "把已经发出去、他还没点的发信确认卡挪进一个话题，原卡撤回；点过的不动")
     _to_thread(q)
+    q = _um("signature-test", "发一封测试信到他自己邮箱，再发卡问他签名行不行；他点了可以才带着往外发")
+    q.add_argument("--signature", help="测哪一份（签名名字）；不写测他在飞书设的默认签名")
+    q.add_argument("--reply", action="store_true", help="测回信、转发用的默认签名（跟新信的不是同一份时才用）")
+    q.add_argument("--again", action="store_true", help="改过签名、要再看一次")
+    q.add_argument("--reply-to", help="确认卡片回复在哪条消息下"); q.add_argument("--identity", default=identity.FOOT)
+    q = _um("signature", "看他的签名测过没有、带不带")
+    q.add_argument("--off", action="store_true", help="他说不带签名：记下，以后都不带")
     q = ums.add_parser("history", help="看最近几天经 Odo 发起的飞书发信记录")
     q.add_argument("--user", required=True); q.add_argument("--days", type=int, default=14)
     s3 = sub.add_parser("usermail-attachment", help="本人邮件的附件下到本机、抽文字（本机跑）")
@@ -696,9 +712,31 @@ def build_parser():
 
     s = sub.add_parser("msg-image", help="把某条消息里的图片下载到本机，打印本地路径（只在本机跑）")
     s.add_argument("message_id")
+    s.add_argument("--user", help="机器人不在的会话（例如他发给自己的）：用他本人的授权取，填他的 open_id，同时要写 --reason、--flow、--identity")
+    s.add_argument("--reason")
+    s.add_argument("--flow")
+    s.add_argument("--identity")
+    s.add_argument("--requested-by")
 
     s = sub.add_parser("msg-file", help="把某条消息里的文件（xlsx / csv / pdf…）下载到本机，打印本地路径（只在本机跑）")
     s.add_argument("message_id")
+
+    s = sub.add_parser("doc-publish", help="Markdown 发成飞书云文档（应用身份建），关掉链接分享、只给 --share-to 一个人；给 --doc 就清空重写")
+    s.add_argument("--title", required=True)
+    s.add_argument("--body-file", required=True, help="Markdown 文件，- 读标准输入")
+    s.add_argument("--doc", help="已有文档 id：清空原文重写，链接不变")
+    s.add_argument("--share-to", help="给谁可管理权限（open_id），默认 FEISHU_OWNER_OPEN_ID")
+
+    s = sub.add_parser("chat-pack", help="把一段聊天连同原图、原文件打成压缩包，只发给本人（--from 他转发给 Odo 的；--chat 他授权过聊天的直接导出，没授权不发卡；只在本机跑）")
+    s.add_argument("--user", required=True, help="本人的 open_id：包只发给他")
+    s.add_argument("--from", dest="from_ids", action="append", help="他发给 Odo 的合并转发 / 图片 / 文件（om_…），可重复")
+    s.add_argument("--chat", help="以他本人身份直接导出这个会话（oc_…）")
+    s.add_argument("--reply-to", help="回他哪条（om_…），发出后撤掉 Typing")
+    s.add_argument("--no-send", action="store_true", help="只打包、打印路径，不发")
+    s.add_argument("--reason", required=True)
+    s.add_argument("--flow", required=True)
+    s.add_argument("--identity", required=True)
+    s.add_argument("--requested-by")
 
     s = sub.add_parser("make-docx", help="把 Markdown 写成带图的 Word 文档（brief、方案的完整版），再用 send-file 发（只在本机跑）")
     s.add_argument("--markdown", required=True, help="Markdown 文件；图片写成单独一行 ![说明](本机路径或 http 链接)")
@@ -858,6 +896,26 @@ def build_parser():
     s.add_argument("--flow", required=True)
     s.add_argument("--dry-run", action="store_true", help="只看会填哪些格子，不写")
 
+    s = sub.add_parser("sheet-copy", help="把一张飞书电子表格原样复制成几份、只换文件名，放进本人云空间、只有本人能看（飞书自带的复制，公式合并格式都在；原表不动）")
+    s.add_argument("--user", required=True, help="让复制的人 open_id")
+    s.add_argument("--url", required=True, help="原表链接")
+    s.add_argument("--name", action="append", required=True, help="新文件名（写全名），一份一个 --name；名单里同名的写两次就建两份")
+    s.add_argument("--message", required=True, help="他让复制的那条消息 om_…：同一条消息重跑不会重复建")
+    s.add_argument("--reason", required=True); s.add_argument("--flow", required=True)
+    s.add_argument("--identity", default=identity.FOOT)
+    s.add_argument("--dry-run", action="store_true", help="只看用谁的身份、原表有几页几条公式，不复制")
+
+    from . import basebuild
+    s = sub.add_parser("base-build", help="搭多维表格：几张数据表、跨表公式列、原生仪表盘；给了 app 就往已有的表里加（只加不改不删，写了 replace / remove / relink / like_view 的除外），没给就新建、核对完转给本人。--trial 另建一份试的核对图上的数再删掉",
+                       formatter_class=argparse.RawDescriptionHelpFormatter, epilog=basebuild.__doc__)
+    s.add_argument("--user", required=True, help="替谁做（open_id）")
+    s.add_argument("--message", required=True, help="他让做的那条消息 om_…：同一条消息重跑不会再建一份")
+    s.add_argument("--file", required=True, help="spec 的 JSON，写法见下面，- 表示 stdin")
+    s.add_argument("--reason", required=True); s.add_argument("--flow", required=True)
+    s.add_argument("--trial", action="store_true", help="在应用自己的空间另建一份，写进 sample、读回图上的数，再删掉；不碰他那份")
+    s.add_argument("--dry-run", action="store_true", help="只看会加哪些表、列、图，不写")
+    s.add_argument("--handover", action="store_true", help="已有的多维表做完把所有者转给他（新建的本来就会转）")
+
     s = sub.add_parser("sheet-write", help="以本人身份新建或更新私有飞书电子表格（自动锁死仅本人可见，支持多分页与读回核对）")
     s.add_argument("--user", required=True, help="本人 open_id")
     s.add_argument("--file", required=True, help='JSON：{"title":"表名","spreadsheet_token":"可选","sheets":[{"title":"分页名","rows":[[...]]}]}，- 表示 stdin。给了 spreadsheet_token 就写进那张表：没有的分页新建，同名分页从 A1 整页覆盖（不是追加；要加行就把原有行读下来连同新行一起写，或写新分页）。分页带 "header_from":{"spreadsheet":"token","sheet":"sheet_id","rows":2} 就照搬那一页前几行表头的合并、列宽、冻结和颜色（这几行的字要一样）')
@@ -917,6 +975,32 @@ def build_parser():
     sheetupdate.add_parser(sub)
     from . import doctor
     doctor.add_parser(sub)
+    from . import larkrun
+    s = sub.add_parser("lark", help="飞书多维表、电子表格的通用口子：没有现成命令的操作，用提的人本人的身份跑 lark-cli；新增的直接做，改和删先发确认卡",
+                       formatter_class=argparse.RawDescriptionHelpFormatter, epilog=larkrun.__doc__)
+    lk = s.add_subparsers(dest="action", required=True)
+    lk.add_parser("commands", help="放开了哪些命令，各算哪一类")
+    x = lk.add_parser("read", help="只读，不发确认卡：… read --user ou_ --message om_ -- base +view-list --base-token …")
+    x.add_argument("--user", required=True, help="用谁的身份读（open_id），就是问的那个人")
+    x.add_argument("--message", required=True, help="他本人让看的那条消息 om_…")
+    x.add_argument("args", nargs=argparse.REMAINDER, help="-- 后面写 lark-cli 的命令，不带 --as / --format")
+    x = lk.add_parser("run", help="新增、改、删：步骤写在 --file 里")
+    x.add_argument("--user", required=True, help="用谁的身份改（open_id），就是提的那个人")
+    x.add_argument("--message", required=True, help="他本人让做的那条消息 om_…（14 天内）")
+    x.add_argument("--file", required=True, help="步骤 JSON：{title, steps:[{say, args}]}，- 表示 stdin")
+    x.add_argument("--reason", required=True, help="为什么改，写进卡片")
+    x.add_argument("--flow", required=True)
+    x.add_argument("--identity", required=True)
+    x.add_argument("--requested-by")
+    x.add_argument("--dry-run", action="store_true", help="只看会发什么请求、要不要确认，不写也不发卡")
+    x.add_argument("--wait", type=int, default=0, help="等他授权 / 点确认，最多等几秒")
+    x = lk.add_parser("status", help="办到哪一步、每步读回什么")
+    x.add_argument("id", type=int)
+    x.add_argument("--wait", type=int, default=0)
+    x.add_argument("--before", action="store_true", help="连动手前存的原样一起给（要退回时用）")
+    x = lk.add_parser("list", help="最近用过哪些")
+    x.add_argument("--days", type=int, default=14)
+
     s = sub.add_parser("bitable-workflows", help="以本人身份看多维表格里已有的自动化（--id 看一条的完整步骤）")
     s.add_argument("--user", required=True, help="本人 open_id")
     s.add_argument("--app", required=True, help="多维表格 app_token")
@@ -1723,12 +1807,15 @@ def _main(argv=None):
             sys.exit(1)
         print(json.dumps(r, ensure_ascii=False, indent=1))
         sys.exit(0 if r.get("status") != "failed" else 1)
-    if a.cmd in ("sheet-fill", "sheet-write", "sheet-copy-col"):
+    if a.cmd in ("sheet-fill", "sheet-write", "sheet-copy", "sheet-copy-col"):
         from . import usersheet
         try:
             if a.cmd == "sheet-fill":
                 items = json.load(sys.stdin if a.file == "-" else open(a.file, encoding="utf-8"))
                 r = usersheet.fill(a.user, a.spreadsheet, a.sheet, a.key_column, a.column, items, a.reason, a.flow, a.dry_run)
+            elif a.cmd == "sheet-copy":
+                from . import sheetcopy
+                r = sheetcopy.copy_sheets(a.user, a.url, a.name, a.message, a.reason, a.flow, a.identity, a.dry_run)
             elif a.cmd == "sheet-write":
                 spec = json.load(sys.stdin if a.file == "-" else open(a.file, encoding="utf-8"))
                 r = usersheet.write_private_spreadsheet(
@@ -1763,6 +1850,32 @@ def _main(argv=None):
             sys.exit(str(e))
         print(json.dumps({"message_id": r.get("message_id")}, ensure_ascii=False))
         return
+    if a.cmd == "base-build":
+        from . import basebuild
+        try:
+            r = basebuild.run(a)
+        except basebuild.ERRORS as e:
+            print(json.dumps({"status": "failed", "message": str(e)[:600], **getattr(e, "extra", {})}, ensure_ascii=False, indent=1))
+            sys.exit(1)
+        print(json.dumps(r, ensure_ascii=False, indent=1))
+        sys.exit(0 if r["status"] != "failed" else 1)
+    if a.cmd == "doc-publish":
+        from . import docpublish
+        md = sys.stdin.read() if a.body_file == "-" else open(a.body_file, encoding="utf-8").read()
+        try:
+            print(json.dumps(docpublish.publish(a.title, md, a.doc, a.share_to), ensure_ascii=False))
+        except (FeishuError, ValueError) as e:
+            p.exit(1, f"文档没发布：{e}\n")
+        return
+    if a.cmd == "chat-pack":
+        from . import chatpack
+        try:
+            r = chatpack.run(a)
+        except (FeishuError, ValueError, OSError) as e:
+            print(f"错误：{e}", file=sys.stderr)
+            sys.exit(2)
+        print(json.dumps(r, ensure_ascii=False, indent=1))
+        sys.exit(0 if r.get("status") == "done" and (r.get("sent") or {}).get("code", 0) == 0 else 1)
     if a.cmd == "make-docx":
         from . import makedocx
         md = open(a.markdown, encoding="utf-8").read()
@@ -1831,7 +1944,11 @@ def _main(argv=None):
     if a.cmd == "msg-image":
         from . import msgimage
         try:
-            paths = msgimage.download(a.message_id)
+            if a.user:
+                from . import chatpack
+                paths = chatpack.fetch_images(a.user, a.message_id, a.reason, a.flow, a.identity, a.requested_by)
+            else:
+                paths = msgimage.download(a.message_id)
         except Exception as e:
             print(f"错误：{e}", file=sys.stderr)
             sys.exit(2)
@@ -1945,6 +2062,9 @@ def _main(argv=None):
             r = userbitable.wait_write(r["id"], a.wait)
         print(json.dumps(_brief_write(r), ensure_ascii=False, indent=1))
         return
+    if a.cmd == "lark":
+        from . import larkrun
+        sys.exit(larkrun.main(a))
     if a.cmd in ("bitable-workflows", "bitable-workflow-create", "bitable-workflow-update", "bitable-workflow-disable",
                  "bitable-workflow-status"):
         from . import userworkflow
@@ -2044,7 +2164,7 @@ def _maybe_later(a, text=None, body=None):
 
 
 def _send(a):
-    from . import consent, employment, forwork, nocontact, onemessage, ownership, review, think
+    from . import consent, employment, forwork, nocontact, onemessage, ownership, review, shortreply, think
     nocontact.gate(a)   # 不主动找的人（nocontact.py 的名单）
     consent.gate(a, "\n".join(x for x in (getattr(a, k, None) for k in ("title", "text", "body")) if isinstance(x, str) and x))   # 替名单里的人找别人先经本人同意（consent.py）
     if a.cmd in review.BLOCKED or a.cmd in review.FILES:
@@ -2117,6 +2237,7 @@ def _send(a):
         employment.gate(a)
         forwork.gate(a, text)
         ownership.gate(a, text)
+        shortreply.gate(a, text)   # 放最后：它只提醒一次，前面的检查改完字再看长短
         q = review.hold(a, text=text) or (None if a.update else _maybe_later(a, text=text))
         if q:
             return q

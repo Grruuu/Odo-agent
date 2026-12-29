@@ -14,6 +14,13 @@
     python3 -m odo usermail triage      --user ou_ --reason … --mailbox 公共邮箱 [--also 她自己的公共邮箱 …] [--name 称呼 …]
                                         翻完公共邮箱全部未读，按线程挑出她发过信或点名她的
     python3 -m odo usermail send        --user ou_ --reason … --to a@x [--to …] [--cc …] [--bcc …] --subject … --body-file 正文.md [--html] [--attach 文件 …]
+                                        在原邮件上回复：--reply-mail <message_id>（不用 --subject；--to 不写就回原信的对方）；
+                                        转发原邮件：--forward-mail <message_id> --to …。两种都接在原往来下面、附原文
+                                        结尾带她在飞书设的默认签名（新信、回信各看各的默认）；--signature 名字 指定带哪一份，
+                                        对不上、重名、图取不到就不出卡，不换成别的
+                                        第一次带某份签名发信返回 need_signature：先问他要不要，再 signature-test（mailsign.py）
+    python3 -m odo usermail signature-test --user ou_ --reason …  发测试信到他自己邮箱，再发卡问签名行不行
+    python3 -m odo usermail signature   --user ou_ --reason … [--off]  看他的签名测过没有；--off 记下他说不带
 
 - 权限分两份按需申请（经 CRM 中转时是 ODO_EXTRA_SCOPES 的 mail / mail_send），不进默认授权：没开通时整页 20027，会连累所有人。
   读：MAIL_SCOPES（邮箱信息、邮件列表、主题、收发件人、正文和附件、文件夹）；发：MAIL_SEND_SCOPES。改邮件状态、收信规则、邮箱联系人没做。
@@ -21,7 +28,10 @@
   relay_tick 接着核对，接通了转交 Codex 告诉他；读和发不等，他授权后 Codex 再调一次。
 - **发信从不直接发**：send 只给本人发一张确认卡片（收件人、主题、正文、附件），只有本人点「确认发送」才用他的身份发出，
   点完把结果私聊告诉他。邮件对外、发出去收不回，所以每封都要他本人点一次（不能拿以前的确认当这次的）。
+- 在原邮件上回复、转发：点「确认发送」那一刻才建草稿、马上发出（直接发送接口会丢掉引用链，在他飞书里另起一段）。
+  没发成就删掉草稿；不确定发没发出去的留着草稿，不重发。
 - 找人、找单号用 search（搜整个邮箱）；list --query 只翻最近 --scan 封，按主题、收发件人、摘要筛。
+- 附原文前先查里面有没有别人的地址（内部同事、别的客户）：有就不出卡，问过本人再带 --others-ok，或 --no-quote 不附原文。
 - 同一件事只能发一次的带 --once-key（长期有效，不是 --dedupe-key 的 7 天）：等点、发了、点了先不发都算用过。
 - 读的命令都能加 --mailbox 看她所在的飞书**公共邮箱**（如 marketing@example.com）：先用应用身份查成员名单，
   她是成员（或者是她自己的地址、别名）才读，读一律用她本人的令牌。只发 GET，不改已读未读。
@@ -35,8 +45,8 @@ import os
 import re
 import time
 
-from . import store, userauth
-from .config import BASE, DATA_DIR, MAIL_SCOPES, MAIL_SEND_SCOPES
+from . import mailsign, store, userauth
+from .config import BASE, DATA_DIR, L2_OFF_MSG, L2_ON, MAIL_DRAFT_SCOPES, MAIL_SCOPES, MAIL_SEND_SCOPES
 from .feishu import FeishuError, client
 from . import identity as _identity
 
@@ -52,6 +62,10 @@ SEND_FLOW = "odo.mail_send"
 
 class MailConnectError(RuntimeError):
     pass
+
+
+class NeedSignature(MailConnectError):
+    """签名还没给他本人看过"""
 
 
 def _db():
@@ -108,8 +122,19 @@ def _call(method, token, path, params=None, body=None):
     except ValueError:
         raise FeishuError(path, r.status_code, r.text[:200])
     if d.get("code") != 0:
-        raise FeishuError(path, d.get("code"), d.get("msg"))
+        err = FeishuError(path, d.get("code"), d.get("msg"))
+        if str(d.get("code")) == RATE_CODE:
+            err.wait = _reset_secs(r)
+        raise err
     return d.get("data") or {}
+
+
+def _reset_secs(r):
+    """限流时飞书在响应头里说的「几秒后恢复」；没给就 None"""
+    try:
+        return max(1, min(60, int(r.headers.get("x-ogw-ratelimit-reset"))))
+    except (AttributeError, TypeError, ValueError):
+        return None
 
 
 def _get(token, path, params=None):
@@ -266,7 +291,7 @@ def _summary(m):
 
 
 def _message(token, mid, fmt, box="me"):
-    return (_get(token, f"/mail/v1/user_mailboxes/{box}/messages/{mid}", {"format": fmt}) or {}).get("message") or {}
+    return (_get_retry(token, f"/mail/v1/user_mailboxes/{box}/messages/{mid}", {"format": fmt}) or {}).get("message") or {}
 
 
 # ---------------- 公共邮箱：她是成员才读 ----------------
@@ -470,16 +495,19 @@ def list_messages(open_id, reason, folder=None, unread=False, limit=10, query=No
     if all_:
         metas = _metas(token, box, ids, failed)
     else:
-        metas = (_message(token, mid, "metadata", box) for mid in ids)
+        metas = (m for i in range(0, len(ids), BATCH) for m in _metas(token, box, ids[i:i + BATCH], failed))   # 够数就停
     q = (query or "").lower().strip()
-    out = []
+    out, seen = [], 0
     for m in metas:
+        seen += 1
         s = _summary(m)
         if q and q not in " ".join([s["subject"], s["from"], *s["to"], *s["cc"], s["preview"]]).lower():
             continue
         out.append(s)
         if len(out) >= want:
             break
+    if failed and not seen:
+        raise MailConnectError(f"飞书没给信（多半限流），{len(ids)} 封一封都没取到，过一分钟再查；别当成没有来信")
     res = {"status": "partial" if failed else "ok", "mailbox": box, "folder": folder, "messages": out}
     if lab:
         res["label"] = lab
@@ -492,6 +520,9 @@ def list_messages(open_id, reason, folder=None, unread=False, limit=10, query=No
             res["note"] = (res.get("note", "") + f"；{len(failed)} 封摘要没取到（飞书限流），不在列表里").lstrip("；")
     elif q:
         res["note"] = f"这里只翻最近的信（搜整个邮箱用 usermail search）：翻了最近 {len(ids)} 封，按主题、收发件人、摘要筛出 {len(out)} 封；更早的要加大 --scan"
+    if failed and not all_:
+        res["failed"] = len(failed)
+        res["note"] = (res.get("note", "") + f"；{len(failed)} 封没取到（多半限流），不在里面，过一分钟再查").lstrip("；")
     return res
 
 
@@ -625,14 +656,26 @@ def _addrs(m, *keys):
 RATE_CODE = "99991400"           # 飞书限流
 
 
-def _get_retry(token, path, params=None, tries=6):
+BATCH = 20                       # batch_get 一次最多取几封
+RETRY_WAIT = 90                  # 一次请求为限流最多一共等几秒，再久定时任务会超时
+
+
+def _retry(call, tries=6):
+    """限流就等到飞书说的恢复时间再试；没说就退避"""
+    waited = 0
     for i in range(tries):
         try:
-            return _get(token, path, params)
+            return call()
         except FeishuError as e:
-            if RATE_CODE not in str(e) or i == tries - 1:
+            wait = getattr(e, "wait", None) or min(8, 0.5 * 2 ** i)
+            if RATE_CODE not in str(e) or i == tries - 1 or waited + wait > RETRY_WAIT:
                 raise
-            time.sleep(min(8, 0.5 * 2 ** i))
+            waited += wait
+            time.sleep(wait)
+
+
+def _get_retry(token, path, params=None, tries=6):
+    return _retry(lambda: _get(token, path, params), tries)
 
 
 def _ids(token, box, folder, unread=False, cap=2000, label=None):
@@ -655,19 +698,36 @@ def _ids(token, box, folder, unread=False, cap=2000, label=None):
     return ids[:cap]
 
 
-def _metas(token, box, ids, failed=None):
-    """逐封取摘要；限流就退避重试，实在取不到的记进 failed（不能悄悄少算）"""
-    from concurrent.futures import ThreadPoolExecutor
+def _batch(token, box, ids):
+    return _call("POST", token, f"/mail/v1/user_mailboxes/{box}/messages/batch_get",
+                 body={"message_ids": ids, "format": "metadata"}).get("messages") or []
 
-    def one(mid):
+
+def _metas(token, box, ids, failed=None):
+    """取一批信的摘要，按 ids 的顺序；限流就等一会儿重试，实在取不到的记进 failed（不能悄悄少算）。
+    逐封取（messages/<id>）整个应用每分钟只有 100 次、所有同事共用，一口气查二三十个人就会全被限流；
+    批量取一次 20 封、每秒 10 次。batch_get 不按给的顺序回，取不到的也不报错、只是少一封。"""
+    got, lost = {}, []
+    for i in range(0, len(ids), BATCH):
+        part = ids[i:i + BATCH]
         try:
-            return (_get_retry(token, f"/mail/v1/user_mailboxes/{box}/messages/{mid}", {"format": "metadata"}) or {}).get("message") or {}
+            ms = _retry(lambda: _batch(token, box, part))
         except FeishuError as e:
-            if failed is not None:
-                failed.append(str(e)[-80:])
-            return None
-    with ThreadPoolExecutor(TRIAGE_WORKERS) as ex:
-        return [m for m in ex.map(one, ids) if m]
+            if RATE_CODE in str(e):
+                lost += [str(e)[-80:]] * (len(ids) - i)
+                break                # 等满了还限流，后面几批也不硬等
+            ms = []
+            for mid in part:         # 不是限流：可能是其中一封有问题，退回逐封取，别连累整批
+                try:
+                    ms.append(_message(token, mid, "metadata", box))
+                except FeishuError as e1:
+                    if RATE_CODE in str(e1):
+                        break        # 逐封取也被限流了，剩下的不硬等
+        got.update({m["message_id"]: m for m in ms if m.get("message_id")})
+        lost += [f"{mid} 没取到" for mid in part if mid not in got]
+    if failed is not None:
+        failed += lost
+    return [got[mid] for mid in ids if mid in got]
 
 
 def _sent_index(token, box, mine, since_ms):
@@ -944,20 +1004,222 @@ def supersede(open_id, key, why):
     return True
 
 
+# ---------------- 在原邮件上回复 / 转发 ----------------
+_CLOSING = re.compile(r"^(best( regards)?|kind regards|warm regards|regards|best wishes|cheers|sincerely)\s*([,.!]|$)", re.I)
+
+
+def signed_line(name):
+    return f"**签名**：{name or '你邮箱里的默认签名'}"
+
+
+def _download(url):
+    import urllib.request
+    with urllib.request.urlopen(url, timeout=60) as r:
+        return r.read()
+
+
+def _mime(name, data=b""):
+    import mimetypes
+    if data[:4] == b"\x89PNG":
+        return "image/png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    return mimetypes.guess_type(name or "")[0] or "application/octet-stream"
+
+
+def _orig_files(token, m, want):
+    """原信里的附件（内嵌图、普通附件）取回来；want 返回真的才取"""
+    out = []
+    for a in m.get("attachments") or []:
+        if not want(a):
+            continue
+        if a.get("attachment_type") == 2:
+            raise MailConnectError(f"原信的「{a.get('filename')}」是超大附件，转发带不过去，请本人在飞书邮箱里转")
+        d = _get(token, f"/mail/v1/user_mailboxes/me/messages/{m['message_id']}/attachments/download_url", {"attachment_ids": a["id"]})
+        url = next((u.get("download_url") for u in d.get("download_urls") or [] if u.get("attachment_id") == a["id"]), None)
+        if not url:
+            raise MailConnectError(f"原信的附件「{a.get('filename')}」飞书没给下载链接，没拼成，过会儿再试")
+        data = _download(url)
+        out.append({"filename": a.get("filename") or a["id"], "data": data, "mime": _mime(a.get("filename"), data),
+                    "cid": (a.get("cid") or "").strip("<>")})
+    return out
+
+
+def _signature(token, email, use="reply", name=None):
+    """她邮箱里的签名：(HTML, 内嵌图, 签名名字)。没点名用她在飞书设的默认（use：reply 回信 / send_mail 新信），没设就是 ("", [], "")，取不到图的去掉那张图。
+    点了名的只认那一份：对不上、重名、是空的、图取不到都报错，不换成别的签名"""
+    from . import mailthread
+    d = _get(token, "/mail/v1/user_mailboxes/me/settings/signatures")
+    mine = [x for x in d.get("signatures") or [] if x.get("signature_type") == "USER"]
+    if name:
+        hit = [x for x in mine if (x.get("name") or "").strip() == name.strip()]
+        if len(hit) != 1:
+            have = "、".join(f"「{x.get('name')}」" for x in mine) or "一份都没有"
+            raise MailConnectError(f"他邮箱里{'有几份' if hit else '没有'}叫「{name}」的签名，没出确认卡。现有的：{have}。先问他用哪份，别换一份就发")
+        sig = hit[0]
+        if not sig.get("content"):
+            raise MailConnectError(f"签名「{name}」是空的，没出确认卡")
+    else:
+        sid = next((u.get(f"{use}_signature_id") for u in d.get("usages") or [] if (u.get("email_address") or "").lower() == email), None)
+        sig = next((x for x in mine if sid and x.get("id") == sid), None)
+    if not sig or not sig.get("content"):
+        return "", [], ""
+    imgs = []
+    for i in sig.get("images") or []:
+        try:
+            data = _download(i["download_url"])
+        except (OSError, KeyError, ValueError):
+            continue
+        fn = i.get("image_name") or "image"
+        imgs.append({"filename": fn, "data": data, "mime": _mime(fn, data), "cid": (i.get("cid") or "").strip("<>")})
+    imgs = mailsign.fit(imgs, render=True)      # 飞书不收 SVG（code 1236021，整封被拒）：转成 PNG，转不了的跟取不到一样算
+    have = {x["cid"] for x in imgs}
+    if name and mailthread.cids(sig["content"]) - have:
+        raise MailConnectError(f"签名「{name}」里有图片没取到或飞书不收那个格式，没出确认卡。过几分钟再试一次，还不行就登记开发需求")
+    return mailsign.pin(mailthread.drop_images(sig["content"], have), imgs), imgs, (sig.get("name") or "").strip() or "默认签名"
+
+
+def _own_signature(open_id, token, email, use, name=None):
+    """这封要带的签名。他说过不带的就不带；还没看过测试信的不出卡，先问他。这次点了名的照点的带"""
+    if not name and mailsign.declined(open_id):
+        return "", [], ""
+    sig, imgs, sig_name = _signature(token, email, use, name)
+    why = mailsign.ask(open_id, sig_name) if sig else None
+    if why:
+        raise NeedSignature(why)
+    return sig, imgs, sig_name
+
+
+def signature_test(open_id, reason, name=None, use="send_mail", reply_to=None, identity=None, again=False):
+    """发一封测试信到他自己邮箱，再发卡问他签名行不行"""
+    _need_reason(reason)
+    token, why = _read_token(open_id, reason, identity, SEND_FLOW)
+    if not token:
+        return {"status": "waiting_auth", "message": why}
+    if not (_token(open_id, SEND_EXTRA) and userauth.scopes_ok(open_id, MAIL_SEND_SCOPES)):
+        return {"status": "waiting_auth", "message": _auth_card(
+            open_id, "send", "需要你授权我替你发邮件", "用你的飞书邮箱替你发邮件（每一封都会先给你看，你点确认才发）",
+            reason, identity, SEND_FLOW, MAIL_SEND_SCOPES, SEND_EXTRA) + "；他授权后再调一次"}
+    email = _primary(token)
+    sig, imgs, sig_name = _signature(token, email, use, name)
+    if not sig:
+        return {"status": "none", "message": "他在飞书里没设默认签名，不用测，直接出确认卡"}
+
+    def post(payload):
+        _automation_off(_call("POST", _token(open_id, SEND_EXTRA), "/mail/v1/user_mailboxes/me/messages/send", body=payload))
+        _audit(open_id, "signature_test", f"{sig_name} → {email}", reason)
+    return mailsign.send_test(open_id, email, sig_name, _with_signature("<p>这是发给你自己的测试信，看看下面的签名对不对。</p>", sig), imgs, post,
+                              reply_to=reply_to, identity=identity, again=again)
+
+
+def signature_state(open_id, off=False):
+    if off:
+        mailsign.decline(open_id)
+    s = mailsign.state(open_id)
+    return {"status": "ok", "带不带": "不带" if s.get("none") else "带", "看过说可以的": s.get("ok") or [], "测试信": s.get("testing")}
+
+
+def _sign_off(text, sig):
+    """签名里自带 Best regards 这类结束语的，草稿的落款去掉，不留两份；没有的留着，不然信就没结束语了"""
+    from . import mailthread
+    return mailthread.strip_sign_off(text) if any(_CLOSING.match(x.strip()) for x in html_to_text(sig).splitlines()) else text
+
+
+def _primary(token):
+    return (_get(token, "/mail/v1/user_mailboxes/me/profile").get("primary_email_address") or "").lower()
+
+
+def _with_signature(page, sig):
+    return f"<div>{page}</div>" + (f'<div class="lark-mail-signature">{sig}</div>' if sig else "")
+
+
+def _sender_name(open_id, token, email):
+    """对方看到的发件人名字：照她自己最近发出的信（邮箱里设的常是英文名，通讯录里是中文名）"""
+    key = f"mail_sender_name:{open_id}"
+    hit = store.get_meta(key) or {}
+    if time.time() - (hit.get("at") or 0) < 86400:
+        return hit.get("name") or ""
+    ms = _metas(token, "me", _ids(token, "me", "SENT", False, cap=5))
+    name = next((m["head_from"]["name"] for m in ms if email in _addrs(m, "head_from") and m["head_from"].get("name")), "")
+    store.set_meta(key, {"name": name, "at": int(time.time())})
+    return name
+
+
+def compose_on(open_id, reason, message_id, mode, to, cc, bcc, body, html, files, with_quote=True, others_ok=(), signature=None):
+    """在原信上拼一封回复或转发。返回 {raw, message_id, subject, to, quoted, orig_files, signed} 或 {"waiting": 说明}"""
+    from . import mailthread
+    token, why = _read_token(open_id, reason)
+    if not token:
+        return {"waiting": why}
+    m = _message(token, message_id, "full")
+    if not m.get("message_id") or m.get("message_state") == 3:
+        raise MailConnectError("没找到这封原信，或者它是草稿（填 usermail search / thread 给的 message_id）")
+    if not m.get("smtp_message_id"):
+        raise MailConnectError("原信没有邮件编号，接不上原往来")
+    own = own_addresses(open_id, token)
+    email = _primary(token)
+    if mode == "reply":
+        sender = _addrs(m, "head_from")
+        if not to:
+            rt = m.get("reply_to")
+            rt = _recipients([rt], "回信地址") if isinstance(rt, str) and rt.strip() else None
+            to = [a for a in m.get("to") or []] if sender & own else rt or [m["head_from"]]
+        seen = _addrs(m, "head_from", "to", "cc") | mailthread.addresses(str(m.get("reply_to") or ""))
+        new = sorted({a["mail_address"].lower() for a in [*to, *cc, *bcc]} - seen - own)
+        if new:
+            raise MailConnectError(f"{'、'.join(new)} 不在这封原信的收发件人里，不能在这段往来里回给他；换成对的原信，或用转发")
+    if not to:
+        raise MailConnectError("转发要写收件人（--to）")
+    to = [{"mail_address": a["mail_address"], **({"name": a["name"]} if a.get("name") else {})} for a in to]
+    h, plain = _b64url(m.get("body_html")), plain_of(m)
+    who = {a["mail_address"].lower() for a in [*to, *cc, *bcc]}
+    if with_quote:
+        extra = mailthread.others(m, h, plain, own | who | {x.strip().lower() for x in others_ok or []})
+        if extra:
+            raise MailConnectError(f"原文里还有别人的邮箱：{'、'.join(extra)}。先问本人附原文合不合适；她说可以再带 --others-ok <地址>，"
+                                   "不合适就带 --no-quote（照样接在原往来下面，只是不附原文）")
+    sig, imgs, sig_name = _own_signature(open_id, token, email, "reply", signature)
+    text = html_to_text(body) if html else body.strip()
+    if sig and not html:
+        text = _sign_off(text, sig)
+    page = body if html else mailthread.to_html(text)
+    need = mailthread.cids(h) if with_quote else set()
+    old = mailsign.fit(_orig_files(token, m, lambda a: a.get("is_inline") and (a.get("cid") or "").strip("<>") in need))
+    carry = _orig_files(token, m, lambda a: not a.get("is_inline")) if mode == "forward" and with_quote else []
+    q_html, q_plain = mailthread.quote(m, _when(m.get("internal_date")) + " (GMT+8)", mailsign.pin(mailthread.drop_images(h, {x["cid"] for x in [*old, *imgs]}), imgs), plain, mode) \
+        if with_quote else ("", "")
+    inline = list({x["cid"]: x for x in [*old, *imgs] if x["cid"]}.values())   # 她以前信里的签名图和现在的是同一个 cid，只带一份
+    name = _sender_name(open_id, token, email)
+    subj = mailthread.subject(m.get("subject"), mode)
+    try:
+        raw, mid = mailthread.eml({"mail_address": email, **({"name": name} if name else {})}, to, cc, bcc, subj,
+                                  _with_signature(page, sig) + q_html,
+                                  text + ("\n\n" + html_to_text(sig) if sig else "") + ("\n\n" + q_plain if q_plain else ""),
+                                  inline, [*carry, *files], m)
+    except (mailthread.ThreadError, ValueError) as e:
+        raise MailConnectError(f"这封没拼成：{e}") from None
+    return {"raw": mailthread.encode(raw), "smtp_id": mid, "subject": subj, "to": to, "text": text, "signed": bool(sig), "sign_name": sig_name,
+            "orig": {"at": _when(m.get("internal_date")), "from": _addr(m.get("head_from")), "subject": m.get("subject") or "", "thread_id": m.get("thread_id")},
+            "quoted": bool(with_quote), "carried": [{"filename": x["filename"], "size": len(x["data"])} for x in carry]}
+
+
 def send(open_id, reason, to, subject, body, cc=None, bcc=None, html=False, attach=None, attach_names=None,
-         identity=None, flow=None, reply_to=None, dedupe_key=None, once=None, again=False, thread=None, total=None):
-    """给本人发确认卡片，本人点「确认发送」才发。
+         identity=None, flow=None, reply_to=None, dedupe_key=None, mail=None, mode="reply", with_quote=True, others_ok=None,
+         once=None, again=False, signature=None, thread=None, total=None):
+    """给本人发确认卡片，本人点「确认发送」才发。mail 给了原信 message_id 就在原信上回复 / 转发（mode）。
     thread：确认卡放进这条消息的话题里，total 是这件事一共几封（cardthread.py）。
     返回 {status: waiting_confirm|waiting_auth|duplicate, …}"""
-    from . import cardthread
+    from . import cardthread, mailthread
     from .choices import send_choice_card
     _need_reason(reason)
     if thread:
         cardthread.check(open_id, thread, total)
     to_l, cc_l, bcc_l = _recipients(to, "收件人"), _recipients(cc, "抄送"), _recipients(bcc, "密送")
-    if not to_l:
+    if not to_l and not mail:
         raise MailConnectError("至少要有一个收件人（--to）")
-    if not (subject or "").strip():
+    if mail and (subject or "").strip():
+        raise MailConnectError("在原信上回复、转发用原信的主题，不写 --subject")
+    if not mail and not (subject or "").strip():
         raise MailConnectError("要有主题（--subject）")
     if not (body or "").strip():
         raise MailConnectError("正文是空的（--body-file）")
@@ -973,37 +1235,80 @@ def send(open_id, reason, to, subject, body, cc=None, bcc=None, html=False, atta
         return {"status": "waiting_auth", "message": _auth_card(
             open_id, "send", "需要你授权我替你发邮件", "用你的飞书邮箱替你发邮件（每一封都会先给你看，你点确认才发）",
             reason, identity, flow, MAIL_SEND_SCOPES, SEND_EXTRA) + "；他授权后再调一次 usermail send"}
+    if mail and not userauth.scopes_ok(open_id, MAIL_DRAFT_SCOPES):
+        if not L2_ON:
+            raise MailConnectError(L2_OFF_MSG)
+        return {"status": "waiting_auth", "message": _auth_card(
+            open_id, "draft", "需要你授权我在原邮件上回复", "在你原来的邮件往来里回复或转发（每一封都会先给你看，你点确认才发）",
+            reason, identity, flow, MAIL_DRAFT_SCOPES, SEND_EXTRA) + "；他授权后再调一次"}
+    signature = (signature or "").strip() or None
+    sig, imgs, sig_name, unsigned = "", [], "", False
+    if not mail:
+        # 新信也带签名。只授权了发信、没授权看邮箱的读不到签名：点了名就先要授权，没点名照常发，卡上写明没带
+        if signature:
+            rt, why = _read_token(open_id, reason, identity, flow)
+            if not rt:
+                return {"status": "waiting_auth", "message": why}
+        else:
+            rt = _token(open_id) if userauth.scopes_ok(open_id, MAIL_SCOPES) else None
+        if rt:
+            sig, imgs, sig_name = _own_signature(open_id, rt, _primary(rt), "send_mail", signature)
+        unsigned = not rt
     files = _attachments(attach, attach_names)
     lst = lambda xs: "、".join(_addr(x) for x in xs)
+    built = None
+    if mail:
+        raw_files = [{"filename": f["filename"], "mime": _mime(f["filename"]),
+                      "data": base64.urlsafe_b64decode(f["body"] + "=" * (-len(f["body"]) % 4))} for f in files]
+        built = compose_on(open_id, reason, mail, mode, to_l, cc_l, bcc_l, body, html, raw_files, with_quote, others_ok, signature)
+        if built.get("waiting"):
+            return {"status": "waiting_auth", "message": built["waiting"]}
+        to_l, subject = built["to"], built["subject"]
     subject = subject.strip()
     me = (store.get_meta(f"mail_connected:{open_id}") or {}).get("email") or "你的飞书邮箱"
-    text = html_to_text(body) if html else body.strip()
+    text = built["text"] if built else html_to_text(body) if html else _sign_off(body.strip(), sig)
     preview = text if len(text) <= 1500 else text[:1500] + "\n…（后面还有，共 %d 字）" % len(text)
+    shown = (built["carried"] if built else []) + files
     lines = [f"**发件人**：{me}\n**收件人**：{lst(to_l)}" + (f"\n**抄送**：{lst(cc_l)}" if cc_l else "")
              + (f"\n**密送**：{lst(bcc_l)}" if bcc_l else "") + f"\n**主题**：{subject}"
-             + (f"\n**附件**：" + "、".join(f"{a['filename']}（{max(1, a['size'] // 1024)} KB）" for a in files) if files else ""),
+             + (f"\n**附件**：" + "、".join(f"{a['filename']}（{max(1, a['size'] // 1024)} KB）" for a in shown) if shown else ""),
              f"**正文**\n{preview}"]
+    if built:
+        o = built["orig"]
+        lines.append(("**接在哪封下面**：" if mode == "reply" else "**转发哪封**：") + f"{o['at']} {o['from']}「{o['subject']}」"
+                     + ("，附上这封和更早的往来" if built["quoted"] else "，不附原文") + (f"\n{signed_line(built['sign_name'])}" if built["signed"] else ""))
+    elif sig:
+        lines.append(signed_line(sig_name))
+    elif unsigned:
+        lines.append("**签名**：没带，你还没授权我看你的邮箱，读不到签名")
     lines.append(f"**为什么发**：{reason}\n确认后我用你的邮箱发出去，发出后收不回")
     if os.environ.get("ODO_DRY_RUN"):
-        return {"status": "waiting_confirm", "message": "试跑：不发确认卡片", "preview": lines}
+        return {"status": "waiting_confirm", "message": "试跑：不发确认卡片", "preview": lines, **({"raw": built["raw"]} if built else {})}
     if once:
         used = _once_reserve(open_id, once, again)
         if used:
             return {"status": "duplicate", "card_message_id": used.get("card"), "message": f"{used['key']}：{ONCE_TEXT.get(used['status'], used['status'])}，不再出卡"
                     + ("；她明确说要发，再带 --again" if used["status"] == "cancelled" else "")}
     try:
-        card = send_choice_card(open_id, "替你发这封邮件？", lines,
+        card = send_choice_card(open_id, ("替你转发这封邮件？" if mode == "forward" else "替你回这封邮件？") if built else "替你发这封邮件？", lines,
                                 [{"label": CONFIRM, "type": "primary"}, CANCEL], identity=identity or _identity.FOOT, flow=SEND_FLOW, to_type="open_id",
                                 allowed=[open_id], reply_to=thread or reply_to, tag=("待确认", "blue"), in_thread=bool(thread))
     except BaseException:
         _once_set(open_id, once, None)
         raise
     mid = card["message_id"]
-    payload = {"subject": subject, "to": to_l, "cc": cc_l, "bcc": bcc_l, "dedupe_key": mid,
-               ("body_html" if html else "body_plain_text"): body,
-               "attachments": [{"filename": a["filename"], "body": a["body"]} for a in files]}
+    if built:
+        payload = {"raw": built["raw"]}
+    else:
+        payload = {"subject": subject, "to": to_l, "cc": cc_l, "bcc": bcc_l, "dedupe_key": mid,
+                   **({"body_html": _with_signature(body if html else mailthread.to_html(text), sig)} if sig else
+                      {("body_html" if html else "body_plain_text"): body}),
+                   "attachments": [{"filename": a["filename"], "body": a["body"]} for a in files]
+                   + [{"filename": i["filename"], "body": base64.urlsafe_b64encode(i["data"]).decode().rstrip("="), "is_inline": True, "cid": i["cid"]}
+                      for i in imgs if i["cid"]]}
     store.set_meta(f"mail_send:{mid}", {"open_id": open_id, "reason": reason, "status": "waiting_confirm", "subject": subject, "to": to_l,
-                                        "payload": payload, "at": int(time.time()), "dedupe_key": dedupe_key, "once": once})
+                                        "payload": payload, "at": int(time.time()), "dedupe_key": dedupe_key, "once": once,
+                                        **({"thread_id": built["orig"]["thread_id"]} if built else {})})
     if dedupe_key:
         store.set_meta(f"mail_dedupe:{open_id}:{dedupe_key.strip()}",
                        {"status": "waiting_confirm", "card_message_id": mid, "at": int(time.time())})
@@ -1108,6 +1413,35 @@ def recover(boot):
             _look(k.split(":", 1)[1], rec, "发到一半我这边重启了，已发送里没查到这封")
 
 
+def _send_draft(token, key, rec, raw):
+    """建草稿、马上发出，返回飞书的回执。草稿 id 先记下再发；飞书明确没发的删掉草稿，没收到回执的留着"""
+    import requests
+    path = "/mail/v1/user_mailboxes/me/drafts"
+    try:
+        d = _call("POST", token, path, body={"raw": raw})
+    except (FeishuError, requests.RequestException) as e:
+        if isinstance(e, FeishuError) and not _no_receipt(e):
+            raise
+        raise MailConnectError("建草稿的时候没收到飞书的回执，这封没发，你的草稿箱里可能留了一份") from None
+    d = d.get("draft") or d
+    did = d.get("id") or d.get("draft_id")
+    if not did:
+        raise MailConnectError("草稿没建成，这封没发")
+    rec["draft_id"] = did
+    store.set_meta(key, {**rec, "status": "sending"})
+    try:
+        d = _call("POST", token, f"{path}/{did}/send", body={})
+        _automation_off(d)
+        return d
+    except (FeishuError, MailConnectError) as e:
+        if not _no_receipt(e):
+            try:
+                _call("DELETE", token, f"{path}/{did}")
+            except (FeishuError, requests.RequestException):
+                pass
+        raise
+
+
 def _automation_off(d):
     off = d.get("automation_send_disable")
     if off:                   # 他邮箱设置里关了「自动化发信」：飞书回成功，其实没发
@@ -1122,6 +1456,7 @@ def _no_receipt(e):
 def on_choice(message_id):
     """确认卡片被点了（choices._after_chosen 调）。只认本人点的。"""
     import requests
+    from . import mailthread
     key = f"mail_send:{message_id}"
     rec = store.get_meta(key)
     if not rec or rec.get("status") != "waiting_confirm":
@@ -1141,8 +1476,12 @@ def on_choice(message_id):
         token = _token(rec["open_id"], SEND_EXTRA)
         if not token:
             raise MailConnectError("取不到你的授权了，可能已经失效")
-        d = _call("POST", token, "/mail/v1/user_mailboxes/me/messages/send", body=dict(rec["payload"]))
-        _automation_off(d)
+        body = dict(rec["payload"])
+        if body.get("raw"):
+            d = _send_draft(token, key, rec, mailthread.redate(body["raw"]))
+        else:
+            d = _call("POST", token, "/mail/v1/user_mailboxes/me/messages/send", body=body)
+            _automation_off(d)
     except (FeishuError, MailConnectError) as e:
         if _no_receipt(e):
             _look(message_id, rec, "发的时候没收到飞书的回执，已发送里也没查到")
@@ -1185,24 +1524,30 @@ def main(a):
                        sent_days=a.sent_days, max_unread=a.max_unread)
         elif act == "send":
             from . import cardthread
-            held = None if getattr(a, "thread", None) or getattr(a, "separate", False) else cardthread.hold(a.user)
+            held = None if a.thread or a.separate else cardthread.hold(a.user)
             if held:
                 return 0, json.dumps(held, ensure_ascii=False, indent=1)
-            if getattr(a, "reply_mail", None) or getattr(a, "forward_mail", None) or getattr(a, "signature", None):
-                return 2, "错误：底座的 usermail send 只发新信，不带在原邮件上回复 / 转发和签名"
             body = open(os.path.expanduser(a.body_file), encoding="utf-8").read()
             r = send(a.user, a.reason, a.to, a.subject, body, a.cc, a.bcc, a.html, a.attach, a.attach_name,
                      a.identity, a.flow, a.reply_to, getattr(a, "dedupe_key", None),
-                     once=getattr(a, "once_key", None), again=getattr(a, "again", False),
-                     thread=getattr(a, "thread", None), total=getattr(a, "total", None))
+                     mail=a.reply_mail or a.forward_mail, mode="forward" if a.forward_mail else "reply", with_quote=not a.no_quote,
+                     others_ok=a.others_ok, once=a.once_key, again=a.again, signature=a.signature,
+                     thread=a.thread, total=a.total)
+            r.pop("raw", None)
         elif act == "to-thread":
             from . import cardthread
             _need_reason(a.reason)
             r = cardthread.move(a.user, a.reason, a.thread, a.card)
+        elif act == "signature-test":
+            r = signature_test(a.user, a.reason, a.signature, "reply" if a.reply else "send_mail", a.reply_to, a.identity, a.again)
+        elif act == "signature":
+            r = signature_state(a.user, a.off)
         elif act == "history":
             r = sent_history(a.user, getattr(a, "days", 14))
         else:
             return 2, f"错误：不认识的动作 {act}"
+    except NeedSignature as e:
+        r = {"status": "need_signature", "message": str(e)}      # 正常的一步，不算命令出错
     except (MailConnectError, FeishuError, OSError, ThreadSend, CardThreadError) as e:
         return 2, f"错误：{e}"
     return 0, json.dumps(r, ensure_ascii=False, indent=1)

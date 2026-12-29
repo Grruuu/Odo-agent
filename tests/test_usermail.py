@@ -4,12 +4,19 @@ import _isolate  # noqa: E402,F401
 import unittest
 from unittest import mock
 
-from odo import store, todos, usermail, userauth  # noqa: E402
+from odo import mailsign, store, todos, usermail, userauth  # noqa: E402
 from odo.config import MAIL_SCOPES, MAIL_SEND_SCOPES  # noqa: E402
 import base64
 import tempfile
 
 WHO = "ou_xiaohe"
+
+
+def _enter(case, patcher):
+    """打上补丁、用例结束自动撤（本机 Python 3.9 没有 enterContext）"""
+    m = patcher.start()
+    case.addCleanup(patcher.stop)
+    return m
 
 
 def fake_get(who="ou_xiaohe", email="xiaohe@example.com"):
@@ -20,6 +27,11 @@ def fake_get(who="ou_xiaohe", email="xiaohe@example.com"):
             return {"primary_email_address": email} if email else {}
         raise AssertionError(path)
     return _get
+
+
+def batch_by_get(token, box, ids):
+    """批量取摘要的假接口：照各用例自己的 _get 一封封拼，倒着回（飞书不按给的顺序回）"""
+    return [usermail._get(token, f"/mail/v1/user_mailboxes/{box}/messages/{mid}", {"format": "metadata"})["message"] for mid in reversed(ids)]
 
 
 class ConnectTest(unittest.TestCase):
@@ -104,7 +116,8 @@ class ReadSendTest(unittest.TestCase):
         store.db().commit()
         self.p = [mock.patch.object(userauth, "relay_enabled", return_value=True),
                   mock.patch.object(userauth, "relay_token", return_value="tok"),
-                  mock.patch.object(userauth, "scopes_ok", return_value=True)]
+                  mock.patch.object(userauth, "scopes_ok", return_value=True),
+                  mock.patch.object(usermail, "_batch", side_effect=batch_by_get)]
         for x in self.p:
             x.start()
 
@@ -257,7 +270,7 @@ class ReadSendTest(unittest.TestCase):
         with mock.patch("odo.choices.send_choice_card", return_value={"message_id": "om_card"}) as card, \
              mock.patch.object(usermail, "_call", return_value={}) as call:
             r = usermail.send(WHO, "她让回复报价", ["Otto <otto@x.com>"], "Re: 报价", body, attach=[f.name], attach_names=["报价.txt"])
-            call.assert_not_called()
+            self.assertEqual({c.args[0] for c in call.call_args_list}, {"GET"})     # 只读签名设置，不发
         self.assertEqual(r["status"], "waiting_confirm")
         self.assertEqual(card.call_args.kwargs["allowed"], [WHO])
         rec = store.get_meta("mail_send:om_card")
@@ -300,6 +313,8 @@ class ReadSendTest(unittest.TestCase):
             usermail.send(WHO, "她让回复报价", ["老周"], "Re", "hi")
 
     def test_dedupe_key防重复催且取消释放_历史可查(self):
+        _enter(self, mock.patch.object(usermail, "_signature", return_value=("", [], "")))
+        _enter(self, mock.patch.object(usermail, "_primary", return_value="xiaohe@example.com"))
         with mock.patch("odo.choices.send_choice_card", return_value={"message_id": "om_d1"}):
             r1 = usermail.send(WHO, "催稿", ["otto@x.com"], "Re: K1", "Hi Otto", dedupe_key="chase:otto:k1")
         self.assertEqual(r1["status"], "waiting_confirm")
@@ -320,6 +335,139 @@ class ReadSendTest(unittest.TestCase):
         self.assertGreaterEqual(hist["count"], 1)
         self.assertTrue(any(x["action"] == "sent" and "Re: K1" in x["detail"] for x in hist["items"]))
 
+
+
+class NewMailSignatureTest(unittest.TestCase):
+    """新写一封也带本人的签名，能按名字指定"""
+    HER = "xiaohe@example.com"
+    PNG = b"\x89PNG0000"
+
+    def setUp(self):
+        for t in ("meta", "choice_cards"):
+            try:
+                store.db().execute(f"DELETE FROM {t}")
+            except Exception:
+                pass
+        usermail._once_db().execute("DELETE FROM mail_once")
+        store.db().commit()
+        img = lambda c, n="i.png": {"cid": c, "download_url": "http://f/" + c, "image_name": n}
+        self.sigs = {"usages": [{"email_address": self.HER, "send_mail_signature_id": "1", "reply_signature_id": "2"}],
+                     "signatures": [{"id": "1", "name": "New", "signature_type": "USER", "content": 'New Card <a href="https://x.com/a">IG</a><img src="cid:n1">', "images": [img("n1")]},
+                                    {"id": "2", "name": "Shop", "signature_type": "USER", "content": '<p>Best regards,</p>Shop Card<img src="cid:s1">', "images": [img("s1")]},
+                                    {"id": "3", "name": "Corp", "signature_type": "TENANT", "content": "Corp Card"}]}
+        for n in ("New", "Shop"):
+            mailsign.accept(WHO, n)                             # 这两份她都看过测试信了
+        self.posted = []
+
+        def call(method, token, path, params=None, body=None):
+            if path.endswith("/profile"):
+                return {"primary_email_address": "Xiaohe@example.com"}
+            if path.endswith("/signatures"):
+                return self.sigs
+            self.posted.append((method, path, body))
+            return {"message_id": "mm"}
+        _enter(self, mock.patch.object(usermail, "_call", side_effect=call))
+        _enter(self, mock.patch.object(usermail, "_token", return_value="tok"))
+        self.scopes = _enter(self, mock.patch.object(userauth, "scopes_ok", return_value=True))
+        self.auth = _enter(self, mock.patch.object(userauth, "send_auth_card"))
+        self.download = _enter(self, mock.patch.object(usermail, "_download", return_value=self.PNG))
+        self.card = _enter(self, mock.patch("odo.choices.send_choice_card", return_value={"message_id": "om_s"}))
+        _enter(self, mock.patch("odo.choices.card_result", return_value=True))
+
+    def ask(self, body="Hi Otto\n\nBest regards,\nXiaohe", **k):
+        return usermail.send(WHO, "她让发", ["otto@x.com"], "Hi", body, **k)
+
+    def payload(self):
+        return store.get_meta("mail_send:om_s")["payload"]
+
+    def test_没点名带新信的默认签名_图片链接都在_落款留着_发的就是卡上那份(self):
+        self.ask()
+        p = self.payload()
+        self.assertNotIn("body_plain_text", p)
+        h = p["body_html"]
+        self.assertEqual((h.count("New Card"), h.count("Best regards"), h.count("Shop Card")), (1, 1, 0))
+        self.assertLess(h.index("Best regards"), h.index("New Card"))
+        self.assertIn('href="https://x.com/a"', h)
+        a, = p["attachments"]
+        self.assertEqual((a["is_inline"], a["cid"], base64.urlsafe_b64decode(a["body"] + "==")), (True, "n1", self.PNG))
+        shown = str(self.card.call_args.args[2])
+        self.assertIn(usermail.signed_line("New"), shown)
+        self.assertNotIn("i.png", shown)                         # 签名图不列成附件
+        self.sigs["signatures"][0]["content"] = "Changed"       # 出卡以后她改了签名，发的还是她看过的那份
+        with mock.patch("odo.choices.get_choice", return_value={"status": "chosen", "operator": WHO, "label": usermail.CONFIRM}):
+            usermail.on_choice("om_s")
+        (method, path, body), = self.posted
+        self.assertEqual((method, path, body), ("POST", "/mail/v1/user_mailboxes/me/messages/send", p))
+
+    def test_点名带那一份_签名自带结束语的草稿落款去掉_卡上正文一致(self):
+        self.ask(signature=" Shop ")
+        h = self.payload()["body_html"]
+        self.assertEqual((h.count("Shop Card"), h.count("Best regards"), h.count("New Card")), (1, 1, 0))
+        self.assertNotIn("Xiaohe", h)
+        self.assertNotIn("Best regards", str(self.card.call_args.args[2]))
+
+    def test_点名对不上_重名_图取不到_都不出卡也不占防重(self):
+        def refuse(pat, name="Shop"):
+            with self.assertRaisesRegex(usermail.MailConnectError, pat):
+                self.ask(signature=name, once=["k"], dedupe_key="d")
+            self.card.assert_not_called()
+            self.assertEqual(usermail.once_rows(WHO, ["k"]), {})
+        refuse("「New」、「Shop」", "Sho")
+        refuse("没有叫", "Corp")                                   # 企业模板不是她自己的签名
+        self.download.side_effect = OSError("x")
+        refuse("图片")
+        self.download.side_effect = None
+        self.sigs["signatures"][0]["name"] = "Shop"
+        refuse("有几份")
+
+    def test_默认签名的图飞书不收_去掉那张图照常发_点名的停下(self):
+        self.sigs["signatures"][0]["images"][0]["image_name"] = "i.svg"
+        self.download.return_value = b"<svg/>"
+        self.ask()
+        self.assertEqual(self.payload()["attachments"], [])
+        self.assertNotIn("cid:", self.payload()["body_html"])
+        with self.assertRaisesRegex(usermail.MailConnectError, "格式"):
+            self.ask(signature="New")
+
+    def test_第一次先问要不要签名_测试信只发给自己_点了可以才出确认卡(self):
+        store.set_meta(f"mail_sign:{WHO}", {})
+        with self.assertRaisesRegex(usermail.NeedSignature, "signature-test"):
+            self.ask(once=["k"])
+        self.card.assert_not_called()
+        self.assertEqual(usermail.once_rows(WHO, ["k"]), {})
+        self.assertEqual(usermail.signature_test(WHO, "她说要带")["status"], "waiting_confirm")
+        (_, path, body), = self.posted
+        self.assertTrue(path.endswith("/messages/send"))
+        self.assertEqual(body["to"], [{"mail_address": self.HER}])
+        self.assertIn("New Card", body["body_html"])
+        with self.assertRaisesRegex(usermail.NeedSignature, "等他在卡上点"):
+            self.ask()
+        with mock.patch("odo.choices.get_choice", return_value={"status": "chosen", "operator": WHO, "label": mailsign.YES}), mock.patch("odo.todos.handoff"):
+            mailsign.on_choice("om_s")
+        self.assertEqual(self.ask()["status"], "waiting_confirm")
+
+    def test_他说不带签名_以后都不带_这次点了名的照点的带(self):
+        usermail.signature_state(WHO, off=True)
+        self.ask()
+        self.assertIn("body_plain_text", self.payload())
+        self.ask(signature="Shop")
+        self.assertIn("Shop Card", self.payload()["body_html"])
+
+    def test_没设默认签名_照旧发纯文本(self):
+        self.sigs["usages"] = []
+        self.ask()
+        self.assertEqual(self.payload()["body_plain_text"], "Hi Otto\n\nBest regards,\nXiaohe")
+        self.assertNotIn("签名", str(self.card.call_args.args[2]))
+
+    def test_只授权了发信_不点名照常发并写明没带_点名先要授权(self):
+        self.scopes.side_effect = lambda o, s: s != MAIL_SCOPES
+        self.assertEqual(self.ask()["status"], "waiting_confirm")
+        self.auth.assert_not_called()
+        self.assertIn("没带", str(self.card.call_args.args[2]))
+        self.assertIn("body_plain_text", self.payload())
+        self.card.reset_mock()
+        self.assertEqual(self.ask(signature="New")["status"], "waiting_auth")
+        self.card.assert_not_called()
 
 
 class OneAtATimeTest(unittest.TestCase):
@@ -378,7 +526,8 @@ class PublicMailboxTest(unittest.TestCase):
         self.p = [mock.patch.object(userauth, "relay_enabled", return_value=True),
                   mock.patch.object(userauth, "relay_token", return_value="tok"),
                   mock.patch.object(userauth, "scopes_ok", return_value=True),
-                  mock.patch.object(usermail, "_app_get", side_effect=self.app_get)]
+                  mock.patch.object(usermail, "_app_get", side_effect=self.app_get),
+                  mock.patch.object(usermail, "_batch", side_effect=batch_by_get)]
         for x in self.p:
             x.start()
         self.app_calls = []
@@ -481,23 +630,111 @@ class PublicMailboxTest(unittest.TestCase):
                 usermail.triage(self.ME, "看看", "other@co.com")
 
     def test_限流就重试_一直失败的要报出来(self):
+        """第一批限流两次后取到，第二批一直限流：取到的照用，没取到的数要报出来"""
         A = lambda x: {"mail_address": x}
-        n = {"u1": 0}
+        ids, n = [f"u{i}" for i in range(25)], {"ok": 0}
 
         def get(token, path, params=None):
             if path.endswith("/profile"):
                 return self.profile_get(token, path)
-            if path.endswith("/messages"):
-                return {"items": [] if params.get("folder_id") == "SENT" else ["u1", "u2"], "has_more": False}
-            mid = path.rsplit("/", 1)[-1]
-            if mid == "u1":
-                n["u1"] += 1
-                if n["u1"] < 3:
-                    raise usermail.FeishuError(path, 99991400, "request trigger frequency limit")
-                return {"message": {"message_id": "u1", "subject": "a", "head_from": A("x@a.com"), "to": [A("wxt@co.com")]}}
-            raise usermail.FeishuError(path, 99991400, "request trigger frequency limit")
-        with mock.patch.object(usermail, "_get", side_effect=get), mock.patch.object(usermail.time, "sleep"):
+            return {"items": [] if params.get("folder_id") == "SENT" else ids, "has_more": False}
+
+        def batch(token, box, part):
+            if "u0" in part:
+                n["ok"] += 1
+                if n["ok"] == 3:
+                    return [{"message_id": m, "thread_id": m, "subject": m, "head_from": A("x@a.com"), "to": [A("wxt@co.com")]} for m in part]
+            raise usermail.FeishuError("batch", 99991400, "request trigger frequency limit")
+        with mock.patch.object(usermail, "_get", side_effect=get), mock.patch.object(usermail, "_batch", side_effect=batch), \
+             mock.patch.object(usermail.time, "sleep"):
             r = usermail.triage(self.ME, "看看", "mkt@co.com")
-        self.assertEqual(n["u1"], 3)
-        self.assertEqual((r["status"], r["unread_messages"], r["failed"]), ("partial", 1, 1))
+        self.assertEqual((n["ok"], r["status"], r["unread_messages"], r["failed"]), (3, "partial", 20, 5))
         self.assertIn("别当成翻完了", r["warning"])
+
+
+class BatchTest(unittest.TestCase):
+    """一口气查二三十个人的来信，逐封取信会撞上飞书限流（每分钟 100 次、所有人共用），全部失败"""
+    LIMITED = usermail.FeishuError("x", 99991400, "request trigger frequency limit")
+
+    def setUp(self):
+        p = [mock.patch.object(userauth, "relay_enabled", return_value=True), mock.patch.object(userauth, "relay_token", return_value="tok"),
+             mock.patch.object(userauth, "scopes_ok", return_value=True), mock.patch.object(usermail.time, "sleep")]
+        self.sleep = [x.start() for x in p][-1]
+        for x in p:
+            self.addCleanup(x.stop)
+
+    def box(self, n, hit=()):
+        ids = [f"m{i}" for i in range(n)]
+        self.posts = []
+
+        def call(method, token, path, params=None, body=None):
+            if path.endswith("/batch_get"):
+                self.posts.append(body)
+                return {"messages": [{"message_id": m, "subject": "Otto" if m in hit else "x"} for m in reversed(body["message_ids"])]}
+            if path.endswith("/messages"):
+                k = int((params or {}).get("page_token") or 0)
+                size = (params or {}).get("page_size") or 20
+                return {"items": ids[k:k + size], "has_more": k + size < n, "page_token": str(k + size)}
+            raise AssertionError("逐封取了：" + path)
+        return mock.patch.object(usermail, "_call", side_effect=call)
+
+    def test_按关键词翻100封只发5次取信_顺序照旧(self):
+        with self.box(300, hit=("m3", "m90")):
+            r = usermail.list_messages(WHO, "找 Otto 的来信", query="otto", scan=180, limit=7)
+        self.assertEqual([m["message_id"] for m in r["messages"]], ["m3", "m90"])
+        self.assertEqual([len(b["message_ids"]) for b in self.posts], [20] * 5)
+        self.assertEqual({b["format"] for b in self.posts}, {"metadata"})
+
+    def test_够数就停(self):
+        with self.box(300, hit=("m3",)):
+            usermail.list_messages(WHO, "找 Otto 的来信", query="otto", scan=100, limit=1)
+        self.assertEqual(len(self.posts), 1)
+
+    def test_一封都没取到就报错_不说成没有来信(self):
+        with self.box(30), mock.patch.object(usermail, "_batch", side_effect=self.LIMITED):
+            with self.assertRaisesRegex(usermail.MailConnectError, "别当成没有来信"):
+                usermail.list_messages(WHO, "找 Otto 的来信", query="otto", scan=40)
+
+    def test_取到一部分报partial(self):
+        def batch(token, box, part):
+            if "m0" in part:
+                return [{"message_id": m, "subject": "Otto"} for m in part]
+            raise self.LIMITED
+        with self.box(40), mock.patch.object(usermail, "_batch", side_effect=batch):
+            r = usermail.list_messages(WHO, "找 Otto 的来信", query="otto", scan=40, limit=50)
+        self.assertEqual((r["status"], len(r["messages"]), r["failed"]), ("partial", 20, 20))
+        self.assertIn("20 封没取到", r["note"])
+
+    def test_邮箱是空的不算失败(self):
+        with self.box(0):
+            self.assertEqual(usermail.list_messages(WHO, "看新信")["status"], "ok")
+
+    def test_飞书少回一封要记下来(self):
+        failed = []
+        with mock.patch.object(usermail, "_batch", return_value=[{"message_id": "b"}]):
+            self.assertEqual([m["message_id"] for m in usermail._metas("tok", "me", ["a", "b"], failed)], ["b"])
+        self.assertEqual(failed, ["a 没取到"])
+
+    def test_不是限流的错退回逐封取(self):
+        failed = []
+
+        def one(token, mid, fmt, box="me"):
+            if mid == "bad":
+                raise usermail.FeishuError("x", 1230002, "invalid id")
+            return {"message_id": mid}
+        with mock.patch.object(usermail, "_batch", side_effect=usermail.FeishuError("x", 1230002, "invalid id")), \
+             mock.patch.object(usermail, "_message", side_effect=one):
+            ms = usermail._metas("tok", "me", ["a", "bad", "c"], failed)
+        self.assertEqual(([m["message_id"] for m in ms], failed), (["a", "c"], ["bad 没取到"]))
+
+    def test_限流照飞书说的秒数等_一共不超过上限(self):
+        resp = lambda code, secs=None: mock.Mock(status_code=200, headers={"x-ogw-ratelimit-reset": secs} if secs else {},
+                                                 json=lambda: {"code": code, "msg": "request trigger frequency limit", "data": {"ok": 1}})
+        cl = lambda *rs: mock.patch.object(usermail, "client", return_value=mock.Mock(session=mock.Mock(request=mock.Mock(side_effect=list(rs)))))
+        with cl(resp(99991400, "37"), resp(0)):
+            self.assertEqual(usermail._get_retry("tok", "/x"), {"ok": 1})
+        self.assertEqual([c.args[0] for c in self.sleep.call_args_list], [37])
+        self.sleep.reset_mock()
+        with cl(*[resp(99991400, "50")] * 6), self.assertRaises(usermail.FeishuError):
+            usermail._get_retry("tok", "/x")
+        self.assertLessEqual(sum(c.args[0] for c in self.sleep.call_args_list), usermail.RETRY_WAIT)

@@ -7,6 +7,7 @@ CACHE_DIR = os.path.join(DATA_DIR, "cache")
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 
 BASE = "https://open.feishu.cn/open-apis"
+FEISHU_DOMAIN = (os.environ.get("ODO_FEISHU_DOMAIN") or "https://feishu.cn").rstrip("/")   # 拼文档、表格链接用；想要带自己企业域名的链接就填上
 
 
 def env(name, required=True):
@@ -85,6 +86,21 @@ CALENDAR_SCOPES = "offline_access calendar:calendar.free_busy:read calendar:cale
 CALENDAR_DELETE_ON = CALENDAR_ON and os.environ.get("ODO_CALENDAR_DELETE") == "1"
 CALENDAR_DELETE_SCOPES = "calendar:calendar.event:delete"
 
+# 第二批用户权限（deploy/feishu/scopes-L2.json）：在原信上回复、复制整张表、表格的通用口子。
+# 开放平台开通并发版之后才能放进授权链接，没开通就放，飞书报 20027，所有人的授权都失败，所以默认关：
+# 导入 scopes-L2.json、发版以后，在服务端的凭证文件里设 ODO_SCOPES_L2=1。
+L2_ON = os.environ.get("ODO_SCOPES_L2") == "1"
+L2_OFF_MSG = "这件事要的飞书权限还没开通：主人在开放平台导入 deploy/feishu/scopes-L2.json 并发版，再在服务端设 ODO_SCOPES_L2=1"
+# 在原邮件上回复、转发要先建草稿再发（直接发送接口会另起一段往来）。只在这时判断够不够，发新信、看邮件的人不为它再点授权
+MAIL_DRAFT_SCOPES = "offline_access mail:user_mailbox.message:modify"
+# 以本人身份复制整张电子表格（sheetcopy.py）
+SHEET_COPY_SCOPES = "offline_access docs:document:copy drive:drive.metadata:readonly sheets:spreadsheet"
+# 通用口子（larkrun.py）：以本人身份改多维表的列、视图、子表、仪表盘、表单，新建和复制多维表，写电子表格
+# （飞书新的表格接口只认 write_only 这一项，早就授过的 sheets:spreadsheet 不顶用）
+LARK_SCOPES = "offline_access sheets:spreadsheet:write_only sheets:spreadsheet:create " + " ".join(f"base:{x}" for x in (
+    "app:read", "app:create", "app:copy", "field:create", "field:update", "field:delete", "view:read", "view:write_only", "table:create", "table:update", "table:delete",
+    "dashboard:read", "dashboard:create", "dashboard:update", "dashboard:delete", "form:read", "form:create", "form:update", "form:delete"))
+
 MAIL_SEND_SCOPES = os.environ.get("ODO_MAIL_SEND_SCOPES") or "offline_access mail:user_mailbox.message:send"
 
 BITABLE_SCOPES = os.environ.get("ODO_BITABLE_SCOPES") or " ".join([
@@ -110,5 +126,6 @@ WORKFLOW_SCOPES = "offline_access base:workflow:read base:workflow:create base:w
 # 没在开放平台开通的权限放进来，飞书会报 20027，所有人的授权都失败——先开通再加。
 FULL_SCOPES = " ".join(sorted(set(" ".join([
     USER_SCOPES, BITABLE_SCOPES, BITABLE_RW_SCOPES, BITABLE_DELETE_SCOPES, DOCS_SCOPES, MAIL_SCOPES, MAIL_SEND_SCOPES,
-    *([CALENDAR_SCOPES] if CALENDAR_ON else []), *([CALENDAR_DELETE_SCOPES] if CALENDAR_DELETE_ON else []), *([WORKFLOW_SCOPES] if BASE_WORKFLOW_ON else [])]).split())))
+    *([CALENDAR_SCOPES] if CALENDAR_ON else []), *([CALENDAR_DELETE_SCOPES] if CALENDAR_DELETE_ON else []), *([WORKFLOW_SCOPES] if BASE_WORKFLOW_ON else []),
+    *([MAIL_DRAFT_SCOPES, SHEET_COPY_SCOPES, LARK_SCOPES] if L2_ON else [])]).split())))
 EXTRA = ["mail", "mail_send", "bitable_rw"]

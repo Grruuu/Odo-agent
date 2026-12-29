@@ -1,0 +1,35 @@
+{
+  "scopes": {
+    "tenant": [
+      "docx:document",
+      "docx:document.block:convert",
+      "drive:drive"
+    ],
+    "user": [
+      "base:app:copy",
+      "base:app:create",
+      "base:app:read",
+      "base:dashboard:create",
+      "base:dashboard:delete",
+      "base:dashboard:read",
+      "base:dashboard:update",
+      "base:field:create",
+      "base:field:delete",
+      "base:field:update",
+      "base:form:create",
+      "base:form:delete",
+      "base:form:read",
+      "base:form:update",
+      "base:table:create",
+      "base:table:delete",
+      "base:table:update",
+      "base:view:read",
+      "base:view:write_only",
+      "docs:document:copy",
+      "drive:drive.metadata:readonly",
+      "mail:user_mailbox.message:modify",
+      "sheets:spreadsheet:create",
+      "sheets:spreadsheet:write_only"
+    ]
+  }
+}

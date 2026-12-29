@@ -6,7 +6,7 @@
 
 | 主人说的是 | 落到 |
 |---|---|
-| 办事的规矩、流程、SOP（遇到 X 先查 Y，再找 Z） | `codex/手册.md` 或分册 `codex/手册/*.md`；还没想清楚的先放 `codex/sop草稿/` |
+| 办事的规矩、流程、SOP（遇到 X 先查 Y，再找 Z） | `codex/手册.md` 或分册 `codex/手册/*.md`；还没想清楚的先放 `codex/sop草稿/`。要写整份 SOP 的，照 `docs/HANDBOOK_FOR_AI.md`「SOP」 |
 | 说话方式（措辞、长短、语气） | `codex/语气.md`，照 `docs/TUNE_TONE_FOR_AI.md` |
 | 群里该不该接话 | `codex/群聊.md`，具体群的规则在 `odo/groups.json` |
 | 某个人的习惯（他的表在哪、他不喜欢被催） | 让机器人自己记：它会写进 `codex/学到的.md`；你也可以直接写 |

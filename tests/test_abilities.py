@@ -2,10 +2,15 @@
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 import _isolate  # noqa: E402,F401
 import os
+import re
+import shutil
 import tempfile
 import unittest
 
 from odo import abilities, store  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SUBCOMMANDS = {"book-many", "swap-room", "add-rooms"}      # 写成「meeting book-many」的子命令，正文里省了前半截
 
 
 def _kw(**over):
@@ -119,6 +124,61 @@ class AbilityTest(unittest.TestCase):
             abilities.hint(p, "global", "又有人要")
         self.assertIn("不转公共", str(cm.exception))
 
+
+
+class SeedTest(unittest.TestCase):
+    """自带的通用能力：新装就有，升级跟着走，主人动过的不碰"""
+    def setUp(self):
+        c = abilities._db()
+        c.execute("DELETE FROM abilities")
+        c.execute("DELETE FROM ability_logs")
+
+    def folder(self, **cards):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        for slug, body in cards.items():
+            with open(os.path.join(d, slug + ".md"), "w", encoding="utf-8") as f:
+                f.write(f"---\ntitle: 标题{slug}\nsummary: 什么时候用：{slug}\ncommands: todo\nfiles: codex/手册.md\n---\n{body}\n")
+        return d
+
+    def test_cards_point_at_real_things(self):
+        from odo.__main__ import build_parser
+        import argparse
+        have = next(a for a in build_parser()._actions if isinstance(a, argparse._SubParsersAction)).choices
+        cards = abilities.seeds()
+        self.assertGreaterEqual(len(cards), 20)
+        self.assertEqual(len({c["title"] for c in cards}), len(cards))
+        for c in cards:
+            self.assertRegex(c["slug"], abilities.SLUG_RE)
+            for x in c["commands"].split(","):
+                self.assertIn(x, have, c["slug"])
+            for x in c["files"].split(","):
+                self.assertTrue(os.path.exists(os.path.join(ROOT, x)), f"{c['slug']}：{x}")
+            for cmd in re.findall(r"`([a-z]+(?:-[a-z]+)*)[ `]", c["body"]):     # 正文里点名的命令也得真有
+                if "-" in cmd and cmd not in SUBCOMMANDS:
+                    self.assertIn(cmd, have, c["slug"])
+
+    def test_new_install_then_again(self):
+        n = abilities.seed()
+        self.assertEqual(n["new"], len(abilities.seeds()))
+        self.assertEqual({r["status"] for r in abilities.listing()}, {"active"})
+        self.assertEqual(abilities.seed(), {"new": 0, "updated": 0, "kept": n["new"]})
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(abilities.export_local(abilities.listing(), d), n["new"])
+
+    def test_upgrade_only_untouched(self):
+        abilities.seed(self.folder(a1="旧", b1="旧", c1="旧"))
+        abilities.edit("b1", body="主人改过的")
+        abilities.decide("c1", "retire")
+        abilities.improve("a1", "以后先查一遍")          # 记优化不算改过正文
+        self.assertEqual(abilities.seed(self.folder(a1="新", b1="新", c1="新", d1="新")), {"new": 1, "updated": 1, "kept": 2})
+        self.assertEqual([abilities.get(k)["body"] for k in ("a1", "b1", "c1", "d1")], ["新", "主人改过的", "旧", "新"])
+        self.assertEqual(abilities.get("c1")["status"], "retired")
+
+    def test_same_title_is_his_own(self):
+        abilities.add(**_kw(slug="mine", title="标题a1"))
+        self.assertEqual(abilities.seed(self.folder(a1="新"))["kept"], 1)
+        self.assertEqual(abilities.get("mine")["body"], _kw()["body"])
 
 
 if __name__ == "__main__":

@@ -627,10 +627,10 @@ def _sync_linked(clicked, card):
 
 def _after_chosen(message_id):
     """选完后交给等着这张卡片的 Odo 内部流程：以用户身份写多维表格的确认卡片、前台卡片。各自按 flow 认领，不是自己的就不动。"""
-    from . import drain, frontdesk, meetings, pending, sheetupdate, silentgroup, userbitable, usermail, userworkflow
+    from . import drain, frontdesk, larkrun, mailsign, meetings, pending, sheetupdate, silentgroup, userbitable, usermail, userworkflow
     with drain.hold():   # 停机等点了确认正在办的做完：办到一半被发版重启打断，卡片会一直停在「办理中」
         # 自己的业务卡（走选择卡按钮的确认卡）：模块里写 on_choice(message_id)，按 flow 认领，加进这个元组
-        _dispatch(message_id, (userbitable.on_choice, userworkflow.on_choice, frontdesk.on_choice, usermail.on_choice,
+        _dispatch(message_id, (userbitable.on_choice, larkrun.on_choice, userworkflow.on_choice, frontdesk.on_choice, usermail.on_choice, mailsign.on_choice,
                                meetings.on_choice, sheetupdate.on_choice, pending.on_choice, silentgroup.on_choice))
 
 

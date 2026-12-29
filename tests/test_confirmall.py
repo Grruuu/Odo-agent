@@ -48,7 +48,8 @@ class ConfirmAllTest(unittest.TestCase):
         self.fs = Fake(self.chat)
         for p in (mock.patch.object(send, "client", return_value=self.fs), mock.patch("odo.reactions.after_send", lambda *a, **k: None),
                   mock.patch.object(usermail, "_token", return_value="tok"), mock.patch.object(userauth, "scopes_ok", return_value=True),
-                  mock.patch.object(choices, "card_result", return_value=True), mock.patch.object(usermail, "_audit")):
+                  mock.patch.object(choices, "card_result", return_value=True), mock.patch.object(usermail, "_audit"),
+                  mock.patch.object(usermail, "_signature", return_value=("", [], "")), mock.patch.object(usermail, "_primary", return_value="a@x.com")):
             p.start()
             self.addCleanup(p.stop)
         store.db().execute("DELETE FROM meta WHERE key LIKE 'confirm_batch:%'")

@@ -268,7 +268,7 @@ def relay_tick(resume=None):
         meetings.resume()
     except Exception:
         pass
-    ids = sorted({r[0] for t in ("user_queries", "user_writes", "user_workflows")
+    ids = sorted({r[0] for t in ("user_queries", "user_writes", "user_workflows", "lark_runs")
                   for r in store.db().execute(f"SELECT DISTINCT open_id FROM {t} WHERE status='waiting_auth'")})
     done = []
     for oid in ids:
@@ -297,7 +297,9 @@ def relay_tick(resume=None):
             if scopes_ok(oid, WORKFLOW_SCOPES):
                 from . import userworkflow
                 userworkflow.resume(oid); ran = True
-            from . import sheetupdate
+            from . import larkrun, sheetupdate
+            if larkrun.ready(oid):
+                larkrun.resume(oid); ran = True
             if scopes_ok(oid, sheetupdate.SHEET_SCOPE):
                 sheetupdate.resume(oid); ran = True
         if ran:
@@ -1197,6 +1199,11 @@ def _resume_all(open_id):
     if scopes_ok(open_id, DOCS_READ_SCOPES):
         from . import knowledge
         knowledge.resume(open_id)
+    try:  # 等授权的通用口子（larkrun.py）
+        from . import larkrun
+        larkrun.resume(open_id)
+    except Exception:
+        pass
     try:  # 等授权的建自动化（userworkflow.py）
         from . import userworkflow
         userworkflow.resume(open_id)

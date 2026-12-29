@@ -37,6 +37,7 @@
 2. 「添加应用能力」→ 加「机器人」。
 3. 「权限管理」→「批量导入/导出权限」→ 把本仓库 `deploy/feishu/scopes-L0.json` 的内容粘进去 → 确认。
    - 想让它读文档、多维表、日历、邮件、群里所有消息，用 `scopes-L1.json`（权限多，企业管理员可能要审）。先 L0 跑通再升也行。
+   - `scopes-L2.json` 先不导：是改表格结构、在原邮件上回复用的，装好以后要用再开，见后面「表格的通用口子」。
    - 导入报某个权限名不存在：把那一项删掉再导，事后照第 5 步发消息时的报错补开。
 4. 「事件与回调」→「事件配置」→ 订阅方式选 **使用长连接接收事件**，添加事件：
    - 接收消息 `im.message.receive_v1`
@@ -74,11 +75,13 @@
 
    让他在飞书里搜到这个机器人，给它发一句「你好」。日志里会打出一行 `[事件] oc_… text om_… 发送人 ou_…`：`ou_` 开头的是他的 open_id，`oc_` 开头的是这个单聊的 chat_id，分别填进 `FEISHU_OWNER_OPEN_ID`、`FEISHU_OWNER_CHAT_ID`。
 3. Codex：`which codex` 或 ChatGPT 桌面版自带的 codex 都行，doctor 会找；没登录的先 `codex login`。用本机模型代理的，在 `odo.config.json` 填 `runtime.model_proxy`。
-4. 建代回用的 Codex 目录并信任守卫，顺便生成收密码用的钥匙：
+4. 建代回用的 Codex 目录并信任守卫，顺便生成收密码用的钥匙、收进自带的 23 张能力卡（在办、找人、改表、订会这些通用的）：
 
    ```bash
    python3 -m odo doctor --fix
    ```
+
+   自带的能力卡不想要哪张：`python3 -m odo ability list` 看编号，`ability retire <编号>`，以后升级也不会再加回来。
 
    钥匙是 `ODO_VAULT_KEY`，自动写进凭证文件，别打印、别改、别删：换了以后，同事以前在密码卡里填过的就解不开了。后台服务已经在跑的，重启一次才读得到。
 
@@ -97,7 +100,23 @@
 3. 再让他派一件小事，例：「帮我看下今天有没有人在群里 @ 我」。
 4. 说话风格回归：`python3 -m odo tone-check --case 你是谁`（全跑要十几分钟，可以之后再跑）。基线（`codex/回归/语气基线.json`）是通用的，他觉得新机器人的回答好了，再 `python3 -m odo tone-check --save` 存成他自己的。
 
-装完告诉他三件事：日志在哪；改了 `odo.config.json` 或代码后要 `python3 -m odo codex-reply --restart`（等手上的轮次跑完再换，别用 `launchctl kickstart -k` 强杀；serve 用 `launchctl kickstart -k gui/$(id -u)/com.<slug>.serve`）；接下来想让它会新东西，看 README 里的四段话。
+装完告诉他三件事：日志在哪；改了 `odo.config.json` 或代码后要 `python3 -m odo codex-reply --restart`（等手上的轮次跑完再换，别用 `launchctl kickstart -k` 强杀；serve 用 `launchctl kickstart -k gui/$(id -u)/com.<slug>.serve`）；接下来想让它会新东西，看 README 里那几段话。
+
+## 表格的通用口子（可选，装好以后再做）
+
+装了它，机器人能以提的人本人的身份改飞书表格的几乎任何东西：加列、删列、视图、图表、子表、下拉、合并。不装也不影响聊天、查文档、改格子。同一批权限还管两件事：在原来那封邮件上回复或转发，把一张电子表格原样复制成几份。
+
+1. **装 lark-cli**（飞书官方开源的命令行，固定 1.0.100；命令名单是照这一版核的）：
+
+   ```bash
+   npm i -g @larksuite/cli@1.0.100
+   ```
+
+   launchd 起的服务多半找不到 npm 装的命令，把真正的程序写进凭证文件 `~/.config/feishu/<slug>.env`：`ODO_LARK_CLI=<npm root -g 的结果>/@larksuite/cli/bin/lark-cli`。不用跑 `lark-cli auth login`：每次用的是同事自己授权的令牌，不存在 lark-cli 里。双机模式在服务端跑，镜像里已经装好（`deploy/hub/Dockerfile`），跳过这一步。
+2. **开权限**（要主人去点）：开放平台「权限管理」→「批量导入/导出权限」，粘 `deploy/feishu/scopes-L2.json`，再创建版本、发布。
+3. **打开开关**：发版通过以后，在凭证文件里加 `ODO_SCOPES_L2=1`（双机模式写在服务端的 `odo.env`），重启后台服务。**顺序别反**：权限没发版就打开，所有人的授权卡都会打不开（报 20027）。
+4. 想让邮件签名里的小图标也带上：`python3 -m pip install --user resvg_py`。没装就去掉图标，信照发。
+5. `python3 -m odo doctor` 里「表格的通用口子」变成 ✓。再让主人私聊一句「给我那张〈表名〉加一列『备注』」，附上表的链接：第一次会先发授权卡，他点完自动加好。改和删会先发确认卡，他点了才动。
 
 ## 更新到最新
 
@@ -119,6 +138,7 @@
 |---|---|
 | doctor「飞书应用」拿不到机器人信息 | App ID / Secret 不对，或应用没发版、没加机器人能力 |
 | 长连接一直没连上 | 开放平台没选「长连接」，或改完事件配置没重新发版 |
+| 授权卡打开报 20027 | 开了 `ODO_SCOPES_L2=1`，但 `scopes-L2.json` 还没导入或没发版：先去掉这行、重启服务，发版通过再加 |
 | 发消息报 99991672 / 缺权限 | 照报错里的权限名开通，重新发版 |
 | `secret-card` 说没配 `ODO_VAULT_KEY` | 跑 `python3 -m odo doctor --fix`，再重启后台服务 |
 | 私聊发了没人回 | `codex-reply` 没在跑，或 Codex 没登录；看 `~/Library/Logs/<slug>/codex-reply.log` |

@@ -1,7 +1,7 @@
 """装配体检：一项一项查，全绿才算装好。给帮人装配的 Claude / Codex 用，每做完一步跑一次。
 
     python3 -m odo doctor              查一遍（只读）
-    python3 -m odo doctor --fix        顺手建好 Codex 目录、写守卫 hook 并信任它、生成存口令用的钥匙
+    python3 -m odo doctor --fix        顺手建好 Codex 目录、写守卫 hook 并信任它、生成存口令用的钥匙、收进自带的能力
     python3 -m odo doctor --send-test  再给主人发一条自检消息（会真的发）
 
 退出码：0 全过；1 有没过的（✗）。⚠ 是可选项没配，不算失败。
@@ -11,6 +11,7 @@ import os
 import secrets
 import shutil
 import socket
+import subprocess
 import sys
 import urllib.request
 
@@ -50,6 +51,26 @@ def ensure_vault_key(env_file):
         f.write(("" if not text or text.endswith("\n") else "\n") + f"ODO_VAULT_KEY={secrets.token_hex(32)}\n")
     os.chmod(env_file, 0o600)
     return "new"
+
+
+def extras(hub):
+    """可选项：表格的通用口子、在原信上回复、复制整张表、签名里的 SVG 图标。没配只提示，不算没装好"""
+    from . import config, larkrun
+    if hub:
+        return [(WARN, "表格的通用口子", "双机模式：lark-cli、resvg_py、ODO_SCOPES_L2 都在服务端装、在服务端配（SETUP_FOR_AI.md「表格的通用口子」）")]
+    lack = [] if config.L2_ON else ["没开通第二批用户权限"]
+    try:
+        larkrun._bin()
+    except larkrun.LarkError:
+        lack.append("没装 lark-cli")
+    out = [(WARN, "表格的通用口子", "、".join(lack) + "：要用照 SETUP_FOR_AI.md「表格的通用口子」配") if lack else
+           (OK, "表格的通用口子", "权限开了，lark-cli 找得到")]
+    if config.L2_ON:
+        try:
+            import resvg_py  # noqa: F401
+        except ImportError:
+            out.append((WARN, "邮件签名图标", "没装 resvg_py：签名里的 SVG 小图标会去掉（python3 -m pip install --user resvg_py）"))
+    return out
 
 
 def checks(fix=False, send_test=False):
@@ -181,7 +202,14 @@ def checks(fix=False, send_test=False):
             own = set(secretcard.KINDS) - set(secretcard.BUILTIN)   # 自己登记了要收的口令，才算没装好
             add(BAD if own and not hub else WARN, "口令保险箱", f"发不了密码卡：{why}" + ("（双机模式看服务端的配置）" if hub else ""))
 
-    # 6. 自检消息
+    if fix:   # 自带的通用能力：双机模式会自动转到服务端执行
+        r = subprocess.run([sys.executable, "-m", "odo", "ability", "seed"], cwd=botconfig.ROOT, capture_output=True, text=True)
+        add(OK if not r.returncode else BAD, "自带的能力", (r.stdout or r.stderr).strip().split("\n")[-1])
+
+    # 6. 可选
+    out += extras(hub)
+
+    # 7. 自检消息
     if send_test:
         to = os.environ.get("FEISHU_OWNER_CHAT_ID")
         if not to:
@@ -208,7 +236,7 @@ def main(a):
 
 def add_parser(sub):
     s = sub.add_parser("doctor", help="装配体检：配置、凭证、飞书、后台服务、Codex、守卫、说话检查，一项项看")
-    s.add_argument("--fix", action="store_true", help="顺手建好 Codex 目录、写守卫 hook 并信任它、生成存口令用的钥匙")
+    s.add_argument("--fix", action="store_true", help="顺手建好 Codex 目录、写守卫 hook 并信任它、生成存口令用的钥匙、收进自带的能力")
     s.add_argument("--send-test", action="store_true", help="给主人发一条自检消息（会真的发）")
 
 

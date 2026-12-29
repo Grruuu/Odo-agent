@@ -37,6 +37,11 @@ edits.json：[{"cell": "C21", "value": "配件 A"},
 - 同样的行已经在他还没点的卡里，不再发一张；那张撤回了才重发。
 - 表里已经有一行这几列（keys）都一样的，不加；本人点确认后重新找末尾、再查一遍重复（等卡片那会儿可能有人手填了），
   加在当时的末尾，不算冲突。卡片按行列，不按格。
+
+给一块区域设单选下拉：--file 给 {"dropdown": {"range": "I2:V35", "options": ["已完成", "未完成"]}}，
+也可以按表头找列（from + to 或 columns），写法和规矩见 sheetdropdown.py。
+
+整行标红：--file 给 {"mark": {"rows": [{"row": 23, "has": "这一行的单号或名称"}]}}，写法和规矩见 sheetmark.py。
 """
 import json
 import os
@@ -45,7 +50,7 @@ import shutil
 import threading
 import time
 
-from . import confirmtitle, store, userauth, usersheet
+from . import confirmtitle, sheetdropdown, sheetmark, store, userauth, usersheet
 from .config import DATA_DIR
 from .feishu import FeishuError
 from .send import send_card
@@ -218,6 +223,10 @@ def norm_edits(edits, images=()):
     """校验并整理 edits；image 里的 @N 换成第 N 个 --image 的路径。"""
     if isinstance(edits, dict) and "append" in edits:
         return norm_append(edits)
+    if sheetdropdown.is_dropdown(edits):
+        return sheetdropdown.norm(edits)
+    if sheetmark.is_mark(edits):
+        return sheetmark.norm(edits)
     if isinstance(edits, dict):
         edits = edits.get("edits") or edits.get("updates") or []
     if not isinstance(edits, list) or not edits:
@@ -458,6 +467,10 @@ def _split_ref(ref):
 def build_plan(token, obj, sheet_id, edits, waiting=()):
     if is_append(edits):
         return build_append_plan(token, obj, sheet_id, edits, waiting)
+    if sheetdropdown.is_dropdown(edits):
+        return sheetdropdown.build_plan(token, obj, sheet_id, edits)
+    if sheetmark.is_mark(edits):
+        return sheetmark.build_plan(token, obj, sheet_id, edits)
     meta = usersheet._meta(token, obj, sheet_id)
     keyed = [e for e in edits if "key" in e]
     loc = {}
@@ -588,6 +601,20 @@ def _send_confirm(row, plan):
     from .choices import send_choice_card
     if plan.get("append"):
         return _send_append_confirm(row, plan)
+    if plan.get("dropdown"):
+        d = send_choice_card(row["open_id"], sheetdropdown.confirm_title(plan), sheetdropdown.confirm_body(row, plan, _where(row, plan)),
+                             [{"label": "确认设置", "value": CONFIRM, "type": "primary_filled"},
+                              {"label": "先不设", "value": CANCEL}],
+                             row["identity"], row["flow"], to_type="open_id", allowed=[row["open_id"]],
+                             reply_to=row["reply_to"] or None)
+        return d.get("message_id")
+    if plan.get("mark"):
+        d = send_choice_card(row["open_id"], sheetmark.confirm_title(plan), sheetmark.confirm_body(row, plan, _where(row, plan)),
+                             [{"label": f"确认{sheetmark.what(plan['mark'])}", "value": CONFIRM, "type": "primary_filled"},
+                              {"label": "先不动", "value": CANCEL}],
+                             row["identity"], row["flow"], to_type="open_id", allowed=[row["open_id"]],
+                             reply_to=row["reply_to"] or None)
+        return d.get("message_id")
     cells = plan["cells"]
     over = [c for c in cells if c.get("overwrite")]
     title, told = confirmtitle.cells(plan, row["reason"], plan.get("sheet_title") or plan.get("spreadsheet_title") or "这张表")
@@ -632,6 +659,10 @@ def _send_result(row, plan, result):
     from .userbitable import _panel, _update_confirm_done
     if plan.get("append") and not result.get("conflict"):
         return _send_append_result(row, plan, result)
+    if plan.get("dropdown"):
+        return _send_dropdown_result(row, plan, result)
+    if plan.get("mark"):
+        return _send_mark_result(row, plan, result)
     where = _where(row, plan)
     cells = {c["ref"]: c for c in plan["cells"]}
     if result.get("conflict"):
@@ -678,6 +709,45 @@ def _send_result(row, plan, result):
     return d.get("message_id")
 
 
+def _send_dropdown_result(row, plan, result):
+    from .userbitable import _update_confirm_done
+    where = _where(row, plan)
+    if result.get("conflict"):
+        lines = [f"**{m['ref']}**　表头原来是 {_shown(m['before'])}，现在是 {_shown(m['now'])}" for m in result["conflict"]]
+        d = send_card(row["open_id"], "这次没有设", [
+            f"发确认卡片之后，{where}的表头变了（可能挪了列、插了列），怕设错地方，这一批都没动", "\n".join(lines)],
+            row["identity"], flow=row["flow"], to_type="open_id", mood="problem")
+        return d.get("message_id")
+    title, line = sheetdropdown.result_lines(plan, result)
+    if not result["mismatch"]:
+        upd = _update_confirm_done(row, f"{where}{title}", line, [])
+        if upd:
+            return upd
+        return send_card(row["open_id"], f"{where}{title}", [line.replace("**已设好** · ", "")], row["identity"],
+                         flow=row["flow"], to_type="open_id").get("message_id")
+    d = send_card(row["open_id"], title, [f"{where}设完又看了一遍，这几处跟要设的不一样", line], row["identity"],
+                  flow=row["flow"], to_type="open_id", mood="mixed" if result["verified"] else "problem")
+    return d.get("message_id")
+
+
+def _send_mark_result(row, plan, result):
+    from .userbitable import _update_confirm_done
+    where = _where(row, plan)
+    if result.get("conflict"):
+        d = send_card(row["open_id"], "这次颜色没有改", [
+            f"{where}的行挪了位置，怕标错行，这一批都没动", "\n".join(m["why"] for m in result["conflict"][:30])],
+            row["identity"], flow=row["flow"], to_type="open_id", mood="problem")
+        return d.get("message_id")
+    title, line = sheetmark.result_text(plan, result)
+    if not result["mismatch"]:
+        upd = _update_confirm_done(row, f"{where}{title}", line, [], tag=("已改好", "green"))
+        if upd:
+            return upd
+    d = send_card(row["open_id"], f"{where}{title}", [line], row["identity"], flow=row["flow"], to_type="open_id",
+                  **({"mood": "mixed" if result["verified"] else "problem"} if result["mismatch"] else {}))
+    return d.get("message_id")
+
+
 def _send_failure(row, err):
     d = send_card(row["open_id"], "表格没有改成", [f"**原因**：{err}"], row["identity"], flow=row["flow"],
                   to_type="open_id", mood="problem")
@@ -717,6 +787,10 @@ def check_fresh(token, obj, sheet_id, plan, already=None):
 
 
 def verify(token, obj, sheet_id, plan, values=None):
+    if plan.get("dropdown"):
+        return sheetdropdown.verify(token, obj, sheet_id, plan)
+    if plan.get("mark"):
+        return sheetmark.verify(token, obj, sheet_id, plan)
     verified, mismatch = [], []
     rd = _Reader(token, obj, sheet_id, [c["ref"] for c in plan["cells"]])
     for c in plan["cells"]:
@@ -746,6 +820,10 @@ def write(token, row, plan):
     obj, sid = row["spreadsheet"], row["sheet_id"]
     if plan.get("append"):
         return write_append(token, row, plan)
+    if plan.get("dropdown"):
+        return sheetdropdown.write(token, row, plan, row["settle"])
+    if plan.get("mark"):
+        return sheetmark.write(token, row, plan, row["settle"])
     already = []
     moved = check_fresh(token, obj, sid, plan, already)
     if moved:
@@ -1190,6 +1268,11 @@ def _audit(row, plan, result, st):
     try:
         cells = [{"ref": c["ref"], "label": c.get("label"), "before": c["before"],
                   "after": f"[图片] {c['image']['name']}" if c["kind"] == "image" else c["after"]} for c in plan["cells"]]
+        if plan.get("dropdown"):
+            d = plan["dropdown"]
+            cells = [{"ref": r, "label": "下拉", "before": "", "after": "下拉：" + " / ".join(d["options"])} for r in d["ranges"]]
+        if plan.get("mark"):
+            cells = [{"ref": f"第 {r['row']} 行", "label": r["has"], "before": "", "after": sheetmark.what(plan["mark"])} for r in plan["mark"]["rows"]]
         usersheet._audit(row["open_id"], row["spreadsheet"], row["sheet_id"], plan.get("sheet_title"), cells, result,
                          row["reason"], row["flow"], st, len(result.get("verified") or []))
     except Exception:
@@ -1227,12 +1310,20 @@ def _run(wid):
             waiting = _open_cards(row["open_id"], row["spreadsheet"], row["sheet_id"], wid) if is_append(edits) else ()
             plan = build_plan(token, row["spreadsheet"], row["sheet_id"], edits, waiting)
             plan["spreadsheet_title"] = _title(token, row["spreadsheet"])
+            if plan.get("dropdown") and plan["dropdown"]["same"]:
+                _set(wid, status="done", plan=_j(plan), finished_at=store.now(),
+                     error="没有要改的：" + "、".join(plan["dropdown"]["ranges"]) + " 已经是这个下拉")
+                return
+            if plan.get("mark") and plan["mark"]["same"]:
+                _set(wid, status="done", plan=_j(plan), finished_at=store.now(),
+                     error="没有要还原的：现在都不是那次标的颜色了" if plan["mark"].get("undo") else "没有要改的：这几行已经是红的")
+                return
             if not plan["cells"] and plan.get("append"):
                 mid = _send_append_nothing(row, plan) if plan["append"]["review"] else None
                 _set(wid, status="done", plan=_j(plan), result_message_id=mid, finished_at=store.now(),
                      error=_held_text(plan["append"]) or (None if plan["append"]["review"] else "没有要加的行"))
                 return
-            if not plan["cells"]:
+            if not plan["cells"] and not plan.get("dropdown") and not plan.get("mark"):
                 bad = [u["ref"] for u in plan["unchanged"] if u.get("error")]
                 left = [f"{len(plan['unchanged'])} 格已经是要改成的值或公式" if plan["unchanged"] else "",
                         f"{len(plan['missing'])} 格按表头没找到那一行" if plan["missing"] else "",
@@ -1266,7 +1357,7 @@ def _run(wid):
         else:
             _fail(wid, e, notify)
         return
-    except (UpdateError, SheetError, OSError, ValueError) as e:
+    except (UpdateError, SheetError, sheetdropdown.DropdownError, sheetmark.MarkError, OSError, ValueError) as e:
         _fail(wid, e, notify)
         return
     _finish(wid, plan, result)
@@ -1275,7 +1366,7 @@ def _run(wid):
 def _said_ok(row, plan):
     """--said 给的那条是本人发的，改的全是空格子、填的字都在那条消息里（和 bitable-update --said 一个认法）"""
     mid = row["said_message"]
-    if not mid or plan.get("append") or plan.get("missing"):
+    if not mid or plan.get("append") or plan.get("dropdown") or plan.get("mark") or plan.get("missing"):
         return False
     if any(c["kind"] != "value" or c.get("overwrite") or not str(c["after"]).strip() for c in plan["cells"]):
         return False
@@ -1289,8 +1380,10 @@ def _said_ok(row, plan):
 
 def _asked_ok(row, plan):
     """--asked 给的那条是本人明确让补表的，这次只填空格子，同一句话累计不超过 ASKED_ROWS 行（和 bitable-update --asked 一个认法）"""
+    if plan.get("mark"):
+        return sheetmark.asked_ok(row, plan)
     mid = row["asked_message"]
-    if not mid or plan.get("append") or plan.get("missing"):
+    if not mid or plan.get("append") or plan.get("dropdown") or plan.get("missing"):
         return False
     if any(c["kind"] != "value" or c.get("overwrite") or not str(c["after"]).strip() for c in plan["cells"]):
         return False
@@ -1425,6 +1518,17 @@ def preview(open_id, spreadsheet, sheet_id, edits, title=None, sheet_name=None):
         sid = sheet_by_name(token, obj, sheet_name)
     plan = build_plan(token, obj, sid, edits, _open_cards(open_id, obj, sid) if is_append(edits) else ())
     plan["spreadsheet_title"] = _title(token, obj)
+    if plan.get("dropdown"):
+        d = plan["dropdown"]
+        return {"status": "dry_run", "spreadsheet": obj, "sheet_id": sid, "dropdown": d,
+                "where": sheetdropdown.where_text(plan).replace("**", ""), "options": d["options"],
+                "already": d["same"]}
+    if plan.get("mark"):
+        m = plan["mark"]
+        return {"status": "dry_run", "spreadsheet": obj, "sheet_id": sid, "action": sheetmark.what(m),
+                "rows": [x.replace("**", "") for x in sheetmark.lines(m)],
+                "columns": f"{col_name(m['columns'][0])}:{col_name(m['columns'][1])}", "cells_to_change": m["count"],
+                "kept_fill": m["kept"], "skipped_merged": m["skipped"], "already": m["same"]}
     if plan.get("append"):
         a = plan["append"]
         return {"status": "dry_run", "spreadsheet": obj, "sheet_id": sid, "start_row": a["start"],
@@ -1475,13 +1579,13 @@ def request(open_id, spreadsheet, sheet_id, edits, reason, flow, identity=IDENTI
 
 # ---------------- 命令行 ----------------
 def add_parser(sub):
-    s = sub.add_parser("sheet-update", help="以本人身份改电子表格的格子（可覆盖已有内容、写公式）、往格子里插图片：先发本人确认卡片，点了才写，写完读回")
+    s = sub.add_parser("sheet-update", help="以本人身份改电子表格的格子（可覆盖已有内容、写公式）、往格子里插图片、给一块区域设单选下拉、整行标红：先发本人确认卡片，点了才写，写完读回")
     s.add_argument("--user", help="以谁的身份写（open_id）")
     s.add_argument("--spreadsheet", help="电子表格 token，或 sheets / 知识库链接（知识库链接要加 --title）")
     s.add_argument("--sheet", help="分页 sheet_id（链接里 sheet= 后面那段；链接里有就不用给）")
     s.add_argument("--sheet-name", help="往表末尾加行时按分页名找分页（例如「26年12月」），不用 --sheet")
     s.add_argument("--title", help="知识库链接时：表格全名，用来找到表格本身")
-    s.add_argument("--file", help='JSON：[{"cell":"C21","value":"…"} 或 {"cell":"B24","formula":"=SUM(B3:B20)"} 或 {"key_column":"表头","key":"值","column":"表头","image":"@1"}]；- 表示 stdin')
+    s.add_argument("--file", help='JSON：[{"cell":"C21","value":"…"} 或 {"cell":"B24","formula":"=SUM(B3:B20)"} 或 {"key_column":"表头","key":"值","column":"表头","image":"@1"}]；设下拉给 {"dropdown":{"range":"I2:V35" 或 "from":"表头","to":"表头","options":["已完成","未完成"]}}；整行标红给 {"mark":{"rows":[{"row":23,"has":"这一行的单号或名称"}]}}，还原给 {"mark":{"undo":当时那次的 id}}；- 表示 stdin')
     s.add_argument("--image", action="append", default=[], help="要插的图片（本机文件，可重复）；JSON 里用 @1、@2 指第几张")
     s.add_argument("--reason", help="改什么、为什么（写进确认卡片和审计）。开头一句写改什么，26 字以内，它就是卡片标题：「老品月销量按现值九折四舍五入到十位」")
     s.add_argument("--flow", help="项目.用途")
@@ -1489,7 +1593,7 @@ def add_parser(sub):
     s.add_argument("--reply-to", help="确认卡片回复他私聊里的哪条消息（只能是私聊）")
     s.add_argument("--requested-by")
     s.add_argument("--said", metavar="om", help="他让填的那条消息：填的字都在里面、格子原来是空的，就直接写、读回，不发卡")
-    s.add_argument("--asked", metavar="om", help="他明确让补表的那条消息，值是你从系统查来的：只填空格子、累计 30 行以内，直接写、读回，不发卡")
+    s.add_argument("--asked", metavar="om", help="他明确让补表的那条消息，值是你从系统查来的：只填空格子、累计 30 行以内，直接写、读回，不发卡；整行标红时给他让标红的那条，也是 30 行以内直接标")
     s.add_argument("--settle", type=int, default=2, help="写完等几秒再读回核对，默认 2")
     s.add_argument("--dry-run", action="store_true", help="只列出每格原来 → 改成，不发卡片、不写")
     s.add_argument("--status", help="看一次改到哪了：id 或确认卡片的 om_…")
@@ -1521,5 +1625,5 @@ def main(a):
         if a.wait and r["status"] not in FINAL and r["status"] != "waiting_auth":
             r = status(r["id"], a.wait)
         return (1 if r["status"] == "failed" else 0), r
-    except (UpdateError, SheetError, FeishuError, ValueError, OSError) as e:
+    except (UpdateError, SheetError, sheetdropdown.DropdownError, sheetmark.MarkError, FeishuError, ValueError, OSError) as e:
         return 1, {"status": "failed", "message": str(e)[:400]}

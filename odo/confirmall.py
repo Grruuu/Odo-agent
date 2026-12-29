@@ -24,7 +24,7 @@ LIVE = 3600                # 重启后只接着办一小时内的，更早的让
 GAP = 3                    # 服务多久看一次有没有新的一批
 YES_LABELS = {"发送"}      # 邮件这类卡的确认按钮；别的都是「确认…」
 # 这些 flow 前缀的卡不批量确认，逐条点：收不回的动作（删除、公开发帖……）。自己的业务卡有这类的，把它的 flow 前缀加进来
-ONE_BY_ONE = ("odo.takeover_confirm", "odo.review")
+ONE_BY_ONE = ("odo.takeover_confirm", "odo.mail_signature", "odo.review")
 _lock = threading.Lock()
 
 

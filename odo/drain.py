@@ -13,7 +13,7 @@ import threading
 import time
 
 DRAIN_MAX = 25   # 秒；compose 的 stop_grace_period 要比它长
-TABLE_CMDS = ("bitable-update", "bitable-add", "bitable-delete", "bitable-split", "sheet-update")   # 记录在 user_writes / sheet_updates 的写表命令
+TABLE_CMDS = ("bitable-update", "bitable-add", "bitable-delete", "bitable-split", "sheet-update", "lark")   # 记录在 user_writes / sheet_updates / lark_runs 的写表命令
 TABLE_START = 4      # 秒；命令刚到、写表记录可能还没落库，这段时间里先等着
 TABLE_RECENT = 300   # 秒；只等近几分钟的写表记录，早就断在那里的不等
 TABLE_BACK = 1.5     # 秒；写完了，留点时间让结果回到客户端
@@ -78,7 +78,7 @@ def _writing_tables():
     """近几分钟的写表记录里，还没写完、确认卡也没发出去的有几条（点了确认正在写的也算）"""
     from . import sheetupdate, store
     since, n = store.now() - TABLE_RECENT, 0
-    for conn, table in ((store.db, "user_writes"), (sheetupdate._db, "sheet_updates")):
+    for conn, table in ((store.db, "user_writes"), (store.db, "lark_runs"), (sheetupdate._db, "sheet_updates")):
         try:
             n += conn().execute(f"SELECT COUNT(*) FROM {table} WHERE status IN ('pending','running') "
                                 "AND MAX(created_at, COALESCE(confirmed_at, 0))>=?", (since,)).fetchone()[0]
