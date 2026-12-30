@@ -3,6 +3,7 @@ import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abs
 import _isolate  # noqa: E402,F401
 import datetime
 import json
+import time
 import unittest
 from unittest import mock
 
@@ -53,9 +54,10 @@ class LeaveTest(unittest.TestCase):
         args = dict(title="六款灯具样品寄出", for_name="小禾", waiting="等小禾点提审卡",
                     next_at=ts(2026, 12, 30, 9), done_when="寄出", chat_id="oc_he", for_open_id=OID)
         args.update(kw)
-        due = args.pop("due_at", ts(2026, 12, 18, 20))
+        due, nxt = args.pop("due_at", ts(2026, 12, 18, 20)), args["next_at"]
+        args["next_at"] = int(time.time()) + 86400   # add 不收已经过去的时间：先给个以后的，再改成场景里的，测试才不会到了那天就坏
         tid = todos.add(**args)
-        store.db().execute("UPDATE todos SET created_at=?, due_at=? WHERE id=?", (ts(2026, 12, 17, 10), due, tid))
+        store.db().execute("UPDATE todos SET created_at=?, due_at=?, next_at=? WHERE id=?", (ts(2026, 12, 17, 10), due, nxt, tid))
         store.db().execute("DELETE FROM todo_logs WHERE todo_id=?", (tid,))
         return tid
 
