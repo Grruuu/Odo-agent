@@ -55,7 +55,7 @@ class ManualTabTest(unittest.TestCase):
 
     @unittest.skipUnless(_os.path.isdir(_os.path.join(ROOT, "codex")), "发版包里没有 codex/")
     def test_语气里的链接和代码一致(self):
-        self.assertIn(identity.MANUAL_URL, open(_os.path.join(ROOT, "codex", "语气.md"), encoding="utf-8").read())
+        self.assertIn(identity.MANUAL_URL, open(_os.path.join(ROOT, "codex", "tone.md"), encoding="utf-8").read())
 
 
 if __name__ == "__main__":

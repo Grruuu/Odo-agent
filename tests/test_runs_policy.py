@@ -51,7 +51,7 @@ class PolicyTest(unittest.TestCase):
         with mock.patch.object(codexreply, "background_lines", return_value=[]), \
              mock.patch.object(codexreply, "opening_lines", return_value=[]):
             text = codexreply.build_prompt(item)
-        self.assertIn("codex/手册.md", text)
+        self.assertIn("codex/handbook.md", text)
         self.assertIn("--flow odo.reply", text)
         self.assertNotIn("助理", text)
         self.assertNotIn("通用接待", text)

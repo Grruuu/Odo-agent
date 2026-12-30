@@ -54,7 +54,7 @@ class DevReqTest(unittest.TestCase):
         with mock.patch.object(systems, "get", side_effect=copy):
             p = devreq.prompt(devreq.get(self._add(system="oms", title="OMS 的")))
         self.assertIn("`~/Projects/oms`（主线 `master`", p)
-        self.assertIn("`odo/手册.md`", p)
+        self.assertIn("`odo/handbook.md`", p)
         self.assertNotIn(".odo-systems", p)
         self.assertIn("`/tmp/odo-test-systems/crm`", devreq.prompt(devreq.get(self._add(title="CRM 的"))))
         self.assertIn("先读仓库的 AGENTS.md", devreq.prompt(devreq.get(self._add(system="odo", title="Odo 的"))))

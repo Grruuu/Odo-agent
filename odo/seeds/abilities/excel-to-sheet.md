@@ -2,7 +2,7 @@
 title: 把 Excel 转成飞书表格
 summary: 他明确要把 Excel 附件或云盘里的表转成能在线改的飞书表格时用：转完逐页对数，说清哪些没带过来
 commands: msg-file,drive-file,sheet-write,doc-export
-files: codex/手册/飞书表格.md
+files: codex/handbook/feishu-tables.md
 ---
 - 先查同一个附件是不是转过了，不重复建。
 - 转之前逐页看表头、公式、透视表、隐藏内容；编号的前导零、空格和数值零要分清。不执行宏和外部连接。

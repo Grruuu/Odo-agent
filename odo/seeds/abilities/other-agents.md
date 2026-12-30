@@ -2,7 +2,7 @@
 title: 去问别的智能体
 summary: 同事让你去找他的智能体，或手上的事要别的智能体接一步时用：在共同的群里 @ 它，问到了把结论带回来
 commands: bot-search,bot-line,chat-bots,roster
-files: codex/群聊.md,odo/botline.py
+files: codex/group-chat.md,odo/botline.py
 ---
 - 飞书不让机器人私聊机器人，只能在同一个群里 @。先 `bot-search` 认准是哪个。
 - 他在群里说的，就在那个群 @ 它；私聊说的，用 `bot-line` 拿到能单独问的群，不把同事拉进来。已经有同在的群、内容给群里人看也没关系的，直接去那里。

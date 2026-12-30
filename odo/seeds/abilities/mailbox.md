@@ -2,7 +2,7 @@
 title: 看邮件、替他发信
 summary: 他让你查邮件、找附件、回信、转发、发一封新信时用：用他本人的邮箱，每封都等他点确认才发
 commands: mail-connect,usermail,usermail-attachment
-files: codex/手册/查数与命令.md
+files: codex/handbook/data-and-commands.md
 ---
 - 没接通过的先 `mail-connect`。找信用 `usermail search`，看一段往来用 `usermail thread`，问「有没有新的」用 `list --since`。
 - 只在他本人让你办时看，结果只给他；`--reason` 写他的原话。

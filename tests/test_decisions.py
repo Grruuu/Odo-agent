@@ -197,19 +197,19 @@ class DocRefsTest(unittest.TestCase):
     def test_after_drop_lists_lines(self):
         import os, tempfile
         with tempfile.TemporaryDirectory() as root:
-            os.makedirs(os.path.join(root, "codex", "手册"))
-            with open(os.path.join(root, "codex", "经验.md"), "w", encoding="utf-8") as f:
+            os.makedirs(os.path.join(root, "codex", "handbook"))
+            with open(os.path.join(root, "codex", "pitfalls.md"), "w", encoding="utf-8") as f:
                 f.write("| 巴厘岛 | 走快线 | 阿俊，决定 #675 |\n| 别的 | 决定 #6751 |\n在办 #675 不算\n")
-            with open(os.path.join(root, "codex", "手册", "x.md"), "w", encoding="utf-8") as f:
+            with open(os.path.join(root, "codex", "handbook", "x.md"), "w", encoding="utf-8") as f:
                 f.write("（决定 #12、#675）\n")
             got = decisions.after(["decision", "drop", "675", "--reason", "被退了"], root)
-            self.assertIn("codex/经验.md:1", got)
-            self.assertIn("codex/手册/x.md:1", got)
-            self.assertNotIn("经验.md:2", got)
-            self.assertNotIn("经验.md:3", got)
-            self.assertIn("经验.md:1", decisions.after(["decision", "drop", "--reason", "3", "675"], root))
-            self.assertIn("经验.md:1", decisions.after(["decision", "add", "--who", "x", "--replaces", "675"], root))
-            self.assertIn("经验.md:1", decisions.after(["decision", "add", "--replaces=675"], root))
+            self.assertIn("codex/pitfalls.md:1", got)
+            self.assertIn("codex/handbook/x.md:1", got)
+            self.assertNotIn("pitfalls.md:2", got)
+            self.assertNotIn("pitfalls.md:3", got)
+            self.assertIn("pitfalls.md:1", decisions.after(["decision", "drop", "--reason", "3", "675"], root))
+            self.assertIn("pitfalls.md:1", decisions.after(["decision", "add", "--who", "x", "--replaces", "675"], root))
+            self.assertIn("pitfalls.md:1", decisions.after(["decision", "add", "--replaces=675"], root))
             for argv in (["decision", "drop", "9", "--reason", "x"], ["decision", "add", "--who", "x"], ["decision", "list"], ["todo", "drop", "675"]):
                 self.assertEqual(decisions.after(argv, root), "")
         self.assertEqual(decisions.after(["decision", "drop", "675"], "/nonexistent"), "", "服务端没有手册，不出声")

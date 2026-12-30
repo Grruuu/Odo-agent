@@ -10,9 +10,9 @@ import re
 from . import botconfig
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MAIN = "codex/手册.md"
-GROUP = "codex/群聊.md"
-TODO = "codex/手册/在办能力与定时.md"
+MAIN = "codex/handbook.md"
+GROUP = "codex/group-chat.md"
+TODO = "codex/handbook/todos-abilities-jobs.md"
 # 这几类对话开场附哪几份的要点；没列的只附主手册
 # 后面的数是列到第几层，更深的只标「＋几条」
 DOCS = {"group": ((GROUP, 1), (MAIN, 0)), "todo": ((MAIN, 1), (TODO, 0))}

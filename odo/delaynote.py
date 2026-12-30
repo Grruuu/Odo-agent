@@ -70,7 +70,7 @@ def lines(item, overlap=False):
         return []   # 漏看的有自己的说法；刚交代过的、隔夜的不说
     start = w["from_ms"] // 1000
     out = ["", f"【等了多久】他从北京时间 {_hm(start)} 开始等，{_hm(start + TIER1)} 满 10 分钟，{_hm(start + TIER2)} 满 20 分钟。发之前看一眼现在几点，"
-               "没满 10 分钟就当没这回事，直接答；满了照 codex/说话.md「回晚了」交代半句。"]
+               "没满 10 分钟就当没这回事，直接答；满了照 codex/wording.md「回晚了」交代半句。"]
     if w.get("doing"):
         out.append(f"等的这段时间你真的{'、'.join(w['doing'])}，只能说这几类，不带人名、单号。")
     else:

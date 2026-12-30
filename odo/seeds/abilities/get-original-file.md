@@ -2,7 +2,7 @@
 title: 取在线文档、云盘里的原文件
 summary: 他要「导出给我」「发我 Excel」，或文档里的视频附件、云盘里的 PDF 表格要下来看的时候用
 commands: doc-export,drive-file,doc-media,send-file
-files: codex/手册/查数与命令.md
+files: codex/handbook/data-and-commands.md
 ---
 - 在线文档、电子表格、多维表格 → `doc-export --format xlsx|csv|docx|pdf`。
 - 链接是 `…/file/…` 的云盘文件 → `drive-file`。

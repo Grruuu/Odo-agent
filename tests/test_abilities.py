@@ -138,7 +138,7 @@ class SeedTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, d)
         for slug, body in cards.items():
             with open(os.path.join(d, slug + ".md"), "w", encoding="utf-8") as f:
-                f.write(f"---\ntitle: 标题{slug}\nsummary: 什么时候用：{slug}\ncommands: todo\nfiles: codex/手册.md\n---\n{body}\n")
+                f.write(f"---\ntitle: 标题{slug}\nsummary: 什么时候用：{slug}\ncommands: todo\nfiles: codex/handbook.md\n---\n{body}\n")
         return d
 
     def test_cards_point_at_real_things(self):

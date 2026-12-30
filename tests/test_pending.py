@@ -477,7 +477,7 @@ class CodexReplyTest(unittest.TestCase):
                         {"message_id": "om_2", "at": "11-24 15:08:49", "text": "英国的", "parent_id": None}],
                 "recent": [{"who": "Odo", "at": "11-24 15:00:00", "text": "单号是多少？", "message_id": "om_o"}]}
         p = codexreply.build_prompt(item)
-        self.assertIn("codex/手册.md", p)
+        self.assertIn("codex/handbook.md", p)
         self.assertIn("om_1，引用 om_o", p)
         self.assertIn("ODO_OWNER=codex", p)
         self.assertIn("被拦（退出码 4）", codexreply.build_prompt(item, dry=True))
@@ -532,7 +532,7 @@ class CommitNotesTest(unittest.TestCase):
             g("config", "user.email", "t@example.com")
             g("config", "user.name", "t")
             os.makedirs(os.path.join(d, "codex", "jobs"))
-            for p in ("codex/随手记.md", "codex/学到的.md", "codex/jobs/a.md", "other.txt"):
+            for p in ("codex/notes.md", "codex/learned.md", "codex/jobs/a.md", "other.txt"):
                 with open(os.path.join(d, p), "w", encoding="utf-8") as f:
                     f.write("v1\n")
             g("add", "-A")
@@ -547,17 +547,17 @@ class CommitNotesTest(unittest.TestCase):
                 self.assertTrue(codexreply.commit_notes("回 某人 之后", root=d))
             files = g("show", "--name-only", "--format=", "HEAD").split()
             self.assertEqual(len(files), 1)
-            self.assertIn("随手记", g("-c", "core.quotepath=false", "show", "--name-only", "--format=", "HEAD"))
+            self.assertIn("notes.md", g("-c", "core.quotepath=false", "show", "--name-only", "--format=", "HEAD"))
             self.assertIn("other.txt", g("diff", "--cached", "--name-only"))  # 别人暂存的原样留着
             # Codex 新建的定时任务、SOP 草稿（未跟踪文件）也一起交
-            os.makedirs(os.path.join(d, "codex", "sop草稿"))
-            for p in ("codex/jobs/new.md", "codex/sop草稿/样品.md"):
+            os.makedirs(os.path.join(d, "codex", "sop-drafts"))
+            for p in ("codex/jobs/new.md", "codex/sop-drafts/样品.md"):
                 with open(os.path.join(d, p), "w", encoding="utf-8") as f:
                     f.write("x\n")
             with mock.patch.object(codexreply, "log"):
                 self.assertTrue(codexreply.commit_notes("建任务", root=d))
             files = g("-c", "core.quotepath=false", "show", "--name-only", "--format=", "HEAD").split()
-            self.assertEqual(sorted(files), ["codex/jobs/new.md", "codex/sop草稿/样品.md"])
+            self.assertEqual(sorted(files), ["codex/jobs/new.md", "codex/sop-drafts/样品.md"])
             self.assertIn("other.txt", g("diff", "--cached", "--name-only"))
             # 新装的还没收录能力，.agents/skills 是空目录：git 不认这个路径，不能连累别的也交不上
             os.makedirs(os.path.join(d, ".agents", "skills"))
@@ -949,7 +949,7 @@ class HandbookDeltaTest(unittest.TestCase):
         from odo import codexreply
         root = _t.mkdtemp()
         os.makedirs(os.path.join(root, "codex"))
-        hb = os.path.join(root, "codex", "手册.md")
+        hb = os.path.join(root, "codex", "handbook.md")
         open(hb, "w").write("第一条\n第二条\n")
         r1 = codexreply.handbook_rev(root)
         self.assertIn("不用重读", codexreply.handbook_delta(r1, root)[0])

@@ -353,7 +353,7 @@ def after(argv, root=None):
     refs = doc_refs(ids, root)
     if not refs:
         return ""
-    return (f"#{'、#'.join(ids)} 不作数了，这几处还照着它写，现在一起改掉（能改的自己改；你改不了的文件记进 codex/随手记.md）：\n"
+    return (f"#{'、#'.join(ids)} 不作数了，这几处还照着它写，现在一起改掉（能改的自己改；你改不了的文件记进 codex/notes.md）：\n"
             + "\n".join(f"- {p}:{n} {x[:120]}{'…' if len(x) > 120 else ''}" for p, n, x in refs))
 
 

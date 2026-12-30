@@ -11,13 +11,13 @@ class FoldOldTodo(unittest.TestCase):
     def test_folds_into_notes_and_removes(self):
         with tempfile.TemporaryDirectory() as root:
             os.makedirs(os.path.join(root, "codex"))
-            with open(os.path.join(root, "codex/随手记.md"), "w", encoding="utf-8") as f:
+            with open(os.path.join(root, "codex/notes.md"), "w", encoding="utf-8") as f:
                 f.write("# 随手记\n")
             with open(os.path.join(root, "codex/在办.md"), "w", encoding="utf-8") as f:
                 f.write("## 某件事（在办 #9）\n12-01 再看\n")
             self.assertTrue(codexreply.fold_old_todo(root))
             self.assertFalse(os.path.exists(os.path.join(root, "codex/在办.md")))
-            text = open(os.path.join(root, "codex/随手记.md"), encoding="utf-8").read()
+            text = open(os.path.join(root, "codex/notes.md"), encoding="utf-8").read()
             self.assertIn("# 随手记", text)
             self.assertIn("在办 #9", text)
 

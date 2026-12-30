@@ -8,7 +8,7 @@
     python3 -m odo tone-check --save                # 跑完把结果存成新基线（主人看过觉得好才存）
     python3 -m odo tone-check --fresh               # 不沿用上次的结果，全部重跑
 
-场景在 codex/回归/语气.json：对方说了什么、已经查到的事实、必须有 / 不能有的字。都是编的，不含真单。
+场景在 codex/evals/tone.json：对方说了什么、已经查到的事实、必须有 / 不能有的字。都是编的，不含真单。
 带 "send" 的场景考的是「该不该发」：草稿可以只写「不发」；send 为 false 时只有写「不发」才算过。
 只在本机跑，Codex 用只读沙箱、试跑模式，什么都不发、不改。
 正式发送时，说话检查、意图检查不过会被发送命令拦下，Codex 看着提示改一稿再发；这里照样模拟一次：
@@ -37,8 +37,8 @@ import threading
 from . import botconfig, choices, semantic, style
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CASES = os.path.join(ROOT, "codex", "回归", "语气.json")
-BASE = os.path.join(ROOT, "codex", "回归", "语气基线.json")
+CASES = os.path.join(ROOT, "codex", "evals", "tone.json")
+BASE = os.path.join(ROOT, "codex", "evals", "tone-baseline.json")
 # 问句的「嘛？」就是原来的「吗？」，不算软化语气，不然软化占比虚高；「不～」对方看得到「～」，算
 SOFT = re.compile(r"[～~]|[啦呀哈哦呢]|嘛(?!\s*[？?])|不好意思|辛苦|嘿嘿|好嘞")
 CACHE = os.path.join(os.environ.get("ODO_DATA_DIR") or os.path.join(ROOT, "data"), "codex", "tone-cache.json")
@@ -46,8 +46,8 @@ CACHE_TTL = 3 * 86400
 # 影响试写结果的文件：变了一个字，所有场景都重跑。宁可多算：随手记、学到的、经验、定时任务、SOP 草稿、参考脚本、图库
 # 和代回按能力栏自动生成的 .agents/skills 都是高频变动、试写不依赖的，不算进来
 FP_DIRS = ("codex", "agents", "deploy/codex-home")
-FP_SKIP = ("codex/回归", "codex/随手记.md", "codex/学到的.md", "codex/经验.md",
-           "codex/jobs", "codex/sop草稿", "codex/参考", "codex/图")
+FP_SKIP = ("codex/evals", "codex/notes.md", "codex/learned.md", "codex/pitfalls.md",
+           "codex/jobs", "codex/sop-drafts", "codex/参考", "codex/图")
 FP_FILES = ("AGENTS.md", "docs/persona.md", *(f"odo/{m}.py" for m in (
     "tonecheck", "style", "semantic", "identity", "codexreply", "agents", "codexhome", "codexapp", "cheatsheet")))
 PASS_DROP = 2       # 通过的条数比基线少这么多以上才算变差：同一条每次写法不一样，差一两条是正常波动
@@ -64,7 +64,7 @@ def prompt(c):
     hist = "\n".join(f"- {h}" for h in c.get("history") or []) or "- （没有）"
     return "\n".join([
         "这是语气试写：只写一条消息，不办事、不查数、不跑任何命令去查业务、不写文件，什么都不会真的发出去。",
-        "先读 codex/说话样本.md 里同场景的句子，身份类的再看 odo/identity.py，然后照开发者指令里的语气写。",
+        "先读 codex/wording-samples.md 里同场景的句子，身份类的再看 odo/identity.py，然后照开发者指令里的语气写。",
         "", f"对方：{c['to']}", "之前的对话：", hist, f"对方这次说的 / 这次要说的：{c['said']}",
         f"已经查好的事实（就这些，不加；你怎么查、怎么核实的过程可以不写，别的照写）：{c['facts']}", "",
         *(["这条也可能根本不该发：照手册判断，不该发就只写「不发」两个字。"] if "send" in c else []),

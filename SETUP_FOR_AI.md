@@ -98,7 +98,7 @@
 1. `python3 -m odo doctor --send-test`：全绿，并且他在飞书收到自检消息。报缺权限的，照错误里的权限名去开放平台开通、重新发版。
 2. 让他私聊机器人「你是谁呀」：一两分钟内应该回一句和 `bot.intro` 一致的自我介绍，不客服腔。
 3. 再让他派一件小事，例：「帮我看下今天有没有人在群里 @ 我」。
-4. 说话风格回归：`python3 -m odo tone-check --case 你是谁`（全跑要十几分钟，可以之后再跑）。基线（`codex/回归/语气基线.json`）是通用的，他觉得新机器人的回答好了，再 `python3 -m odo tone-check --save` 存成他自己的。
+4. 说话风格回归：`python3 -m odo tone-check --case 你是谁`（全跑要十几分钟，可以之后再跑）。基线（`codex/evals/tone-baseline.json`）是通用的，他觉得新机器人的回答好了，再 `python3 -m odo tone-check --save` 存成他自己的。
 
 装完告诉他三件事：日志在哪；改了 `odo.config.json` 或代码后要 `python3 -m odo codex-reply --restart`（等手上的轮次跑完再换，别用 `launchctl kickstart -k` 强杀；serve 用 `launchctl kickstart -k gui/$(id -u)/com.<slug>.serve`）；接下来想让它会新东西，看 README 里那几段话。
 
@@ -124,11 +124,41 @@
 
 1. **看变了什么**：`git fetch origin`，再 `git log --format='%cs %s' HEAD..origin/main`。挑跟他有关的几条讲给他听，他说行再往下。
 2. **先存好他自己的**：`git status` 里有没提交的改动（人设、手册、名单这类），先提交一次。`odo.config.json` 和凭证文件不在 git 里，不会被动到。
-3. **合进来**：`git merge origin/main`。有冲突的，`codex/随手记.md`、`codex/学到的.md`、`codex/经验.md`、`docs/persona.md`、`odo/systems.json`、`odo/groups.json` 留他的；手册、语气两边都要，新规则加进来，他自己加的不删；拿不准的列给他选。不用 `reset --hard`，也不强行覆盖。
+3. **合进来**：`git merge origin/main`。有冲突的，`codex/notes.md`、`codex/learned.md`、`codex/pitfalls.md`、`docs/persona.md`、`odo/systems.json`、`odo/groups.json` 留他的；手册、语气两边都要，新规则加进来，他自己加的不删；拿不准的列给他选。不用 `reset --hard`，也不强行覆盖。文件名还是中文的旧版，合完照下面「旧文件名对照」收尾。
 4. **补配置**：拿 `odo.config.example.json` 对一遍 `odo.config.json`，多出来的键告诉他是做什么的，要用才加。
 5. **验**：`python3 -m pip install --user -r requirements.txt`、`python3 -m unittest discover -s tests`、`python3 -m odo doctor --fix`。没过的先修，修不好就退回合并前那次提交，照实告诉他。
 6. **换上新代码**：`python3 -m odo codex-reply --restart`，后台服务照第 5 步最后那句重启。服务端另放一台机器的，照 `deploy/hub/README.md` 先备份再更新。
 7. 让他私聊发一句试试。
+
+### 旧文件名对照
+
+2026-12-29 起 `codex/`、`docs/` 里的文件名改成了英文，内容没变。从更早的版本更新时，他改过的内容会跟着文件一起搬过去，另外两件要你做：
+
+- 合并时报 `CONFLICT (file location)` 的，是他自己新建的文件，git 已经放进新目录，核对后 `git add` 就行。
+- 他自己写的文件（定时任务、SOP、`odo/groups.json`、`odo/systems.json`、`odo.config.json`）里还写着旧路径的，照下表改。重启前又冒出旧名字的 `随手记.md`、`学到的.md`，把内容并进新文件再删。
+
+| 旧 | 新 |
+|---|---|
+| `codex/手册.md`、`codex/手册/` | `codex/handbook.md`、`codex/handbook/` |
+| `规矩与授权.md` | `rules-and-permissions.md` |
+| `查数与命令.md` | `data-and-commands.md` |
+| `在办能力与定时.md` | `todos-abilities-jobs.md` |
+| `开发与转交.md` | `dev-and-handoff.md` |
+| `系统办不了的你接着办.md` | `when-tools-fail.md` |
+| `飞书表格.md` | `feishu-tables.md` |
+| `做表和写稿.md` | `reports-and-drafts.md` |
+| `codex/语气.md` | `codex/tone.md` |
+| `codex/说话.md`、`codex/说话样本.md` | `codex/wording.md`、`codex/wording-samples.md` |
+| `codex/群聊.md` | `codex/group-chat.md` |
+| `codex/复核.md` | `codex/review.md` |
+| `codex/经验.md` | `codex/pitfalls.md` |
+| `codex/学到的.md` | `codex/learned.md` |
+| `codex/随手记.md` | `codex/notes.md` |
+| `codex/sop草稿/`、`范例/` | `codex/sop-drafts/`、`examples/` |
+| `codex/回归/语气.json`、`语气基线.json` | `codex/evals/tone.json`、`tone-baseline.json` |
+| `docs/开发须知.md` | `docs/development.md` |
+| `docs/决策记录.md`、`决策记录.模板.md` | `docs/decisions.md`、`decisions.template.md` |
+| `docs/Codex智力监控.md` | `docs/codex-health.md` |
 
 ## 常见问题
 

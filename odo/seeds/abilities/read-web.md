@@ -2,7 +2,7 @@
 title: 读公开网页
 summary: 要查官网、快递轨迹、公开页面上的信息时用：用机器人自己的浏览器读，不碰主人的
 commands: web-read
-files: codex/手册/查数与命令.md,odo/webread.py
+files: codex/handbook/data-and-commands.md,odo/webread.py
 ---
 - `web-read <网址> --wait-text <要等的字>`，几秒返回页面文字。要填框点按钮的加 `--fill`、`--click`。
 - 返回 `blocker` 是弹了验证：自己别去过，换个站查，过一会儿再试。

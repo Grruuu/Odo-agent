@@ -1,4 +1,4 @@
-"""发前说话检查（style.py，codex/说话.md）：只兜底能机械认出来的 AI 腔，正常口语不能误拦。"""
+"""发前说话检查（style.py，codex/wording.md）：只兜底能机械认出来的 AI 腔，正常口语不能误拦。"""
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 import _isolate  # noqa: E402,F401
 import os
@@ -8,7 +8,7 @@ from unittest import mock
 from odo import style  # noqa: E402
 from odo import __main__ as cli  # noqa: E402
 
-TONE_MD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "codex", "语气.md")
+TONE_MD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "codex", "tone.md")
 
 
 class StyleTest(unittest.TestCase):
@@ -242,7 +242,7 @@ class StockRepeatTest(unittest.TestCase):
 
     @unittest.skipUnless(os.path.exists(TONE_MD), "发版包里没有 codex/")
     def test_ask_example_passes(self):
-        """语气.md 给的示范自己要过说话检查，不然照着写会被打回"""
+        """tone.md 给的示范自己要过说话检查，不然照着写会被打回"""
         with open(TONE_MD, encoding="utf-8") as f:
             part = f.read().split("## 跟提需求的人对规则", 1)[1].split("```")[1]
         demo = "\n".join(x[2:] if x.startswith("  ") else x for x in part.strip("\n").split("\n")).strip()

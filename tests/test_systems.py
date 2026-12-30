@@ -29,8 +29,8 @@ class SystemsTest(unittest.TestCase):
         self.assertTrue(systems.is_business_flow("oms.freight_quote_update"))
         self.assertFalse(systems.is_business_flow("oms.reply"), "回话不算主动找")
         self.assertEqual(systems.by_group("oc_testgroupq0000000000000000000003"), "oms")
-        self.assertTrue(systems.handbook("oms").endswith("odo-test-systems/oms/odo/手册.md"), "Codex 读 OMS master 的只读副本")
-        self.assertTrue(systems.handbook("crm").endswith("odo-test-systems/crm/odo/手册.md"), "CRM 业务手册归 CRM 仓库维护")
+        self.assertTrue(systems.handbook("oms").endswith("odo-test-systems/oms/odo/handbook.md"), "Codex 读 OMS master 的只读副本")
+        self.assertTrue(systems.handbook("crm").endswith("odo-test-systems/crm/odo/handbook.md"), "CRM 业务手册归 CRM 仓库维护")
 
 
 class SystemRoutingTest(unittest.TestCase):
@@ -55,10 +55,10 @@ class SystemRoutingTest(unittest.TestCase):
         got = pending.pending(now=NOW)
         self.assertEqual((got[0]["reason"], got[0]["system"]), ("ongoing", "oms"))
         prompt = codexreply.build_prompt(got[0])
-        self.assertIn("odo-test-systems/oms/odo/手册.md", prompt)
+        self.assertIn("odo-test-systems/oms/odo/handbook.md", prompt)
         self.assertIn("--flow oms.reply", prompt)
         self.assertIn("这次多半跟 **OMS** 有关", prompt)
-        self.assertIn("odo-test-systems/crm/odo/手册.md", prompt, "别的系统的手册也列着，牵涉到就读（主人 12-02 第 3 节）")
+        self.assertIn("odo-test-systems/crm/odo/handbook.md", prompt, "别的系统的手册也列着，牵涉到就读（主人 12-02 第 3 节）")
         self.assertEqual(codexreply.thread_name(codexreply._thread_kind(got[0]), got[0]["name"]), "odo--回复--周木子", "私聊一人一条，不按系统分")
 
     def test_route_to_oms(self):
@@ -73,8 +73,8 @@ class SystemRoutingTest(unittest.TestCase):
         got = pending.pending(now=NOW)
         self.assertEqual(got[0]["reason"], "crm")
         prompt = codexreply.build_prompt(got[0])
-        self.assertIn("codex/手册.md", prompt)
-        self.assertIn("odo-test-systems/crm/odo/手册.md", prompt)
+        self.assertIn("codex/handbook.md", prompt)
+        self.assertIn("odo-test-systems/crm/odo/handbook.md", prompt)
         self.assertEqual(codexreply._thread_kind(got[0]), "回复", "CRM 的老对话名不改")
 
 
@@ -109,9 +109,9 @@ class TalkingSystemTest(unittest.TestCase):
         put("om_2", "oc_qm", "不能", NOW - 300)
         self.assertEqual(self.got(), ("ongoing", "crm"), "连发两条也算在接 CRM 的事")
         prompt = codexreply.build_prompt(pending.pending(now=NOW)[0])
-        self.assertIn("odo-test-systems/crm/odo/手册.md", prompt)
+        self.assertIn("odo-test-systems/crm/odo/handbook.md", prompt)
         self.assertIn("他平时是 OMS 的用户", prompt, "说的是 OMS 的事要能换回去")
-        self.assertIn("odo-test-systems/oms/odo/手册.md", prompt)
+        self.assertIn("odo-test-systems/oms/odo/handbook.md", prompt)
 
     def test_after_crm_reply_still_crm_and_after_oms_reply_back(self):
         sent("om_a", "crm.sample_ship.stock", NOW - 1500, asks=1)
@@ -148,7 +148,7 @@ class SystemJobsTest(unittest.TestCase):
             os.makedirs(os.path.join(d, "odo", "jobs"))
             with open(os.path.join(d, "odo", "jobs", "quote-remind.md"), "w", encoding="utf-8") as f:
                 f.write("---\nname: quote-remind\nschedule: once 2026-12-01 10:00\n---\n提醒")
-            cfg = {"oms": {"label": "OMS", "repo": d, "handbook": "odo/手册.md", "flow": "oms", "groups": []}}
+            cfg = {"oms": {"label": "OMS", "repo": d, "handbook": "odo/handbook.md", "flow": "oms", "groups": []}}
             with mock.patch.object(systems, "all_systems", return_value=cfg):
                 mine = [m for m, _ in codexreply.jobs() if m.get("system") == "oms"]
         self.assertEqual(len(mine), 1)

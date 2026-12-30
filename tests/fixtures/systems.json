@@ -3,7 +3,7 @@
     "label": "CRM",
     "desc": "示例系统 A（测试用）",
     "repo": "/tmp/odo-test-systems/crm",
-    "handbook": "odo/手册.md",
+    "handbook": "odo/handbook.md",
     "flow": "crm",
     "groups": []
   },
@@ -11,7 +11,7 @@
     "label": "OMS",
     "desc": "示例系统 B（测试用）",
     "repo": "/tmp/odo-test-systems/oms",
-    "handbook": "odo/手册.md",
+    "handbook": "odo/handbook.md",
     "flow": "oms",
     "groups": [
       "oc_testgroupq0000000000000000000001",

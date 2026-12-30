@@ -32,30 +32,30 @@
 
 | 管什么 | 规则 | 代码 |
 |---|---|---|
-| 语气、软化、不说客服腔 | [codex/语气.md](codex/语气.md) | `odo/style.py`、`odo/semantic.py` |
-| 回之前先想：真正要办成什么、会卡在哪 | [codex/手册.md](codex/手册.md) | `odo/think.py` |
-| 要不要现在回、先回哪件 | [codex/手册.md](codex/手册.md) | `odo/triage.py`、`odo/pending.py` |
-| 贴表情：哪种情况贴、贴哪个、换着贴 | [codex/说话.md](codex/说话.md) | `odo/emojipick.py`、`odo/reactions.py`、`odo/emotion.py` |
-| 用文字、卡片还是选择按钮，长了怎么折叠 | [codex/手册.md](codex/手册.md) | `odo/send.py`、`odo/choices.py`、`odo/taskcard.py` |
-| 多张卡收进一个话题 | [codex/手册.md](codex/手册.md) | `odo/cardthread.py` |
-| 一件事只留一条消息，发错了怎么改 | [codex/手册.md](codex/手册.md) | `odo/onemessage.py`、`odo/msginfo.py` |
-| 群里什么时候接话、什么时候不出声 | [codex/群聊.md](codex/群聊.md) | `odo/grouppending.py`、`odo/silentgroup.py` |
-| 怎么称呼人、怎么 @ 人 | [codex/说话.md](codex/说话.md) | `odo/callname.py`、`odo/atnames.py` |
-| 对方请假、下班、在忙 | [codex/手册.md](codex/手册.md) | `odo/leave.py`、`odo/workhours.py`、`odo/frontdesk.py` |
-| 急件、催人、替人问话先经本人同意 | [codex/手册.md](codex/手册.md) | `odo/rush.py`、`odo/consent.py` |
-| 他说得短它也说得短，先说是哪件事 | [codex/语气.md](codex/语气.md) | `odo/shortreply.py` |
-| 改完规则有没有变差 | [codex/回归/语气.json](codex/回归/语气.json) | `odo/tonecheck.py` |
+| 语气、软化、不说客服腔 | [codex/tone.md](codex/tone.md) | `odo/style.py`、`odo/semantic.py` |
+| 回之前先想：真正要办成什么、会卡在哪 | [codex/handbook.md](codex/handbook.md) | `odo/think.py` |
+| 要不要现在回、先回哪件 | [codex/handbook.md](codex/handbook.md) | `odo/triage.py`、`odo/pending.py` |
+| 贴表情：哪种情况贴、贴哪个、换着贴 | [codex/wording.md](codex/wording.md) | `odo/emojipick.py`、`odo/reactions.py`、`odo/emotion.py` |
+| 用文字、卡片还是选择按钮，长了怎么折叠 | [codex/handbook.md](codex/handbook.md) | `odo/send.py`、`odo/choices.py`、`odo/taskcard.py` |
+| 多张卡收进一个话题 | [codex/handbook.md](codex/handbook.md) | `odo/cardthread.py` |
+| 一件事只留一条消息，发错了怎么改 | [codex/handbook.md](codex/handbook.md) | `odo/onemessage.py`、`odo/msginfo.py` |
+| 群里什么时候接话、什么时候不出声 | [codex/group-chat.md](codex/group-chat.md) | `odo/grouppending.py`、`odo/silentgroup.py` |
+| 怎么称呼人、怎么 @ 人 | [codex/wording.md](codex/wording.md) | `odo/callname.py`、`odo/atnames.py` |
+| 对方请假、下班、在忙 | [codex/handbook.md](codex/handbook.md) | `odo/leave.py`、`odo/workhours.py`、`odo/frontdesk.py` |
+| 急件、催人、替人问话先经本人同意 | [codex/handbook.md](codex/handbook.md) | `odo/rush.py`、`odo/consent.py` |
+| 他说得短它也说得短，先说是哪件事 | [codex/tone.md](codex/tone.md) | `odo/shortreply.py` |
+| 改完规则有没有变差 | [codex/evals/tone.json](codex/evals/tone.json) | `odo/tonecheck.py` |
 
 ## 干活的那一层
 
 | 管什么 | 规则 | 代码 |
 |---|---|---|
 | 手册怎么写、规则怎么被它读到、SOP 怎么入库 | [docs/HANDBOOK_FOR_AI.md](docs/HANDBOOK_FOR_AI.md) | `odo/rulecard.py`、`odo/abilities.py` |
-| 系统说办不了，怎么接着把事办成 | [codex/手册/系统办不了的你接着办.md](codex/手册/系统办不了的你接着办.md) | |
+| 系统说办不了，怎么接着把事办成 | [codex/handbook/when-tools-fail.md](codex/handbook/when-tools-fail.md) | |
 | 自带的 23 张能力卡：在办、找人问事、找资料、改表、订会、发信…… | [odo/seeds/abilities/](odo/seeds/abilities/) | `odo/abilities.py` |
-| 改飞书表格：改格子、标红、下拉、复制整张表、搭多维表格和仪表盘 | [codex/手册/飞书表格.md](codex/手册/飞书表格.md) | `odo/sheetupdate.py`、`odo/sheetcopy.py`、`odo/basebuild.py` |
-| 上面没有的表格操作，用同事本人的身份办，改和删先确认 | [codex/手册/飞书表格.md](codex/手册/飞书表格.md) | `odo/larkrun.py` |
-| 三份编好的 SOP：办一件事、几个人各办一段、到点自己跑 | [codex/sop草稿/范例/](codex/sop草稿/范例/) | |
+| 改飞书表格：改格子、标红、下拉、复制整张表、搭多维表格和仪表盘 | [codex/handbook/feishu-tables.md](codex/handbook/feishu-tables.md) | `odo/sheetupdate.py`、`odo/sheetcopy.py`、`odo/basebuild.py` |
+| 上面没有的表格操作，用同事本人的身份办，改和删先确认 | [codex/handbook/feishu-tables.md](codex/handbook/feishu-tables.md) | `odo/larkrun.py` |
+| 三份编好的 SOP：办一件事、几个人各办一段、到点自己跑 | [codex/sop-drafts/examples/](codex/sop-drafts/examples/) | |
 
 ## 装好以后，想让它多会点东西
 
@@ -99,7 +99,7 @@
 |---|---|
 | `odo.config.json` | 机器人的名字、主人称呼、签名（从 `odo.config.example.json` 复制，不进 git） |
 | `docs/persona.md` | 人设：它是谁、什么性格 |
-| `codex/` | 它回人时读的手册、说话方式、样本、定时任务（`codex/jobs/`）、SOP 草稿和范例（`codex/sop草稿/`）、考题（`codex/回归/`） |
+| `codex/` | 它回人时读的手册、说话方式、样本、定时任务（`codex/jobs/`）、SOP 草稿和范例（`codex/sop-drafts/`）、考题（`codex/evals/`） |
 | `agents/` | 每类会话（私聊、群聊、在办、定时……）的开场白和能用的命令档位 |
 | `odo/` | 代码：飞书收发、代回进程、命令行 |
 | `odo/systems.json`、`odo/groups.json` | 接了哪些业务系统、群里听什么（默认都空） |
@@ -107,8 +107,8 @@
 | `deploy/feishu/` | 飞书权限导入 JSON（L0 起步、L1 全功能、L2 改表格结构和回邮件，可选） |
 | `docs/FAQ_FOR_AI.md` | 说明书：按现象找解法，给 AI 翻 |
 | `docs/HANDBOOK_FOR_AI.md` | 手册和 SOP 怎么写、规则怎么被它读到 |
-| `docs/决策记录.模板.md` | 要你拍板的事怎么记（空模板） |
-| `docs/开发须知.md` | 改代码前读 |
+| `docs/decisions.template.md` | 要你拍板的事怎么记（空模板） |
+| `docs/development.md` | 改代码前读 |
 
 ## 常用命令
 

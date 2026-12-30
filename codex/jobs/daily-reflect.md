@@ -10,12 +10,12 @@ effort: xhigh
 
 ## 1. 先看昨天的建议主人回了没
 
-主人单聊（`$FEISHU_OWNER_CHAT_ID`）里 flow 以 `odo.reflect` 开头的发送，和主人引用它们回的话（`python3 -m odo digest --include-owner --person "$FEISHU_OWNER_CHAT_ID"`）。他点过头、但还没办的，今天先办（照手册「能做什么」）；他说不用的，确认已经记进 `codex/学到的.md`。
+主人单聊（`$FEISHU_OWNER_CHAT_ID`）里 flow 以 `odo.reflect` 开头的发送，和主人引用它们回的话（`python3 -m odo digest --include-owner --person "$FEISHU_OWNER_CHAT_ID"`）。他点过头、但还没办的，今天先办（照手册「能做什么」）；他说不用的，确认已经记进 `codex/learned.md`。
 
 ## 2. 翻今天的材料
 
 - 今天所有单聊和群里 Odo 参与的对话：`python3 -m odo digest`（每个会话带 Odo 问了没人答的 `unanswered_asks`）。
-- `python3 -m odo todo list`（没闭环的在办）、`codex/随手记.md`、`codex/学到的.md`、`data/codex/runs.jsonl` 里今天的结果行。
+- `python3 -m odo todo list`（没闭环的在办）、`codex/notes.md`、`codex/learned.md`、`data/codex/runs.jsonl` 里今天的结果行。
 - 接入了业务系统的，按那个系统手册里的只读查法看看有没有卡住的事。
 
 ## 3. 想三类事
@@ -49,11 +49,11 @@ python3 -m odo send-note --to "$FEISHU_OWNER_CHAT_ID" --flow odo.reflect --mood 
 ```
 
 - **标题**：粗体，15 字以内，说是什么事。
-- **第二行依据**：一句、25 字以内，最多一个数字。message_id、几点几分不写进消息，要留底写进 `codex/随手记.md`。
+- **第二行依据**：一句、25 字以内，最多一个数字。message_id、几点几分不写进消息，要留底写进 `codex/notes.md`。
 - **第三行**：以「→ 我」开头，说 Odo 打算做什么，一句。
 - 件与件之间空一行；跟同事有关的消息、手册改动，都等主人点头再做；这一步只报，不去找任何人。
 
 ## 5. 收尾
 
-- 新发现的规律记进 `codex/学到的.md`（北京时间 + 依据）。
+- 新发现的规律记进 `codex/learned.md`（北京时间 + 依据）。
 - 最后一行：「结果：已回复 报了 N 条」或「结果：不用回 今天没什么要报的」。

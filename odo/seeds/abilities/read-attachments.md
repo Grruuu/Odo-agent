@@ -2,7 +2,7 @@
 title: 看对方发来的图和文件
 summary: 对方发了截图、图片、附件，或转来一段带图的聊天时用：先下到本机看清楚，再回话
 commands: msg-image,msg-file
-files: codex/手册.md
+files: codex/handbook.md
 ---
 - 图：`msg-image <那条的 om>`，下来以后打开看，单号、报错照图上的字抄，不猜。
 - 文件：`msg-file <那条的 om>`，一行一个本地路径。表格用 openpyxl 读，别只看第一页。

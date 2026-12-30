@@ -1,6 +1,6 @@
 # Odo 手册分册：查数与命令速查
 
-> 从 `codex/手册.md` 拆出，查数或忘记命令参数时查阅。完整参数用 `python3 -m odo <命令> --help` 看，用法说明在 `README.md`。
+> 从 `codex/handbook.md` 拆出，查数或忘记命令参数时查阅。完整参数用 `python3 -m odo <命令> --help` 看，用法说明在 `README.md`。
 
 ## 查数
 
@@ -8,14 +8,14 @@
 - **按名字找同事**：`who <名字>`，只给名、英文名、花名都行，出 open_id、单聊 chat_id、部门、上级；别人指路的加 `--for <指路人>`。替人传话、找人先查这里，查不到才要名片。
 - **一条消息是谁发的、读没读**：`msg-info <om>`，出发的人、所在会话、Odo 发的有没有人读过（`read` / `read_by`），不出正文。改已发的消息前先看它。
 - **接进来的业务系统**：查数口径、工具写在那个系统自己的手册里（`odo/systems.json` 登记了位置）。没登记的系统就是还没接，不自己去连。
-- **为谁的事查，就用谁的身份**：`knowledge` / `knowledge-read` / `bitable-read` 都带 `--user <他的 open_id>`。他没权限的就读不到，别换成主人或别的同事的身份去读（规矩见 `规矩与授权.md`）。
+- **为谁的事查，就用谁的身份**：`knowledge` / `knowledge-read` / `bitable-read` 都带 `--user <他的 open_id>`。他没权限的就读不到，别换成主人或别的同事的身份去读（规矩见 `rules-and-permissions.md`）。
 
 ## 命令速查
 
 任何目录 `python3 -m odo …`，会自动转到服务端执行（标了「只在本机跑」的除外）。
 
 **说话**
-- 日常回复：`send-note --to <chat> --text "…" --flow odo.reply [--reply-to om_x] [--footnote "替小禾问"]`；查资料这类加 `--research` 晚点发（见 `规矩与授权.md`「别做真人同事做不到的事」），排着的用 `later` 看、`later --send-now <号>` 马上发、`later --cancel <号>` 撤掉；一件一件说的下一件用 `--later-min N`（回他问过的事不用它，带 `--reply-to` 时不生效）。
+- 日常回复：`send-note --to <chat> --text "…" --flow odo.reply [--reply-to om_x] [--footnote "替小禾问"]`；查资料这类加 `--research` 晚点发（见 `rules-and-permissions.md`「别做真人同事做不到的事」），排着的用 `later` 看、`later --send-now <号>` 马上发、`later --cancel <号>` 撤掉；一件一件说的下一件用 `--later-min N`（回他问过的事不用它，带 `--reply-to` 时不生效）。
   - 替人找同一个人、前面那条他还没回：`--update om_前一条` 把全貌重写成一条换掉前面的（漏了旧版的单号要 `--dropped "原因"`），确实是另一件事 `--separate "哪件事"`；替人去找第三个人、话里没带单号的加 `--work "哪件事要用他的答复"`。
   - 回在话题里：`--reply-to <那条> --in-thread`；等他点卡的话后面跟一张原卡：`--with-card <卡的 om_>`；群里引用回复不想 @ 他：`--no-at`。
 - 第一次找人、报带关键数据的结果、要对方拍板：`send-card --to <chat> --title "…" --identity <签名> --flow … --body-file x.md`
@@ -27,10 +27,10 @@
 - 发图、发文件：`send-image --image …`、`send-file --attach 文件1 --attach 文件2 …`（或给整个文件夹）。**直接发，不打压缩包**：5 个以内一个一条，点开就能看；更多、或带子文件夹的，自动放进飞书云盘文件夹（只给收件人开查看权限），发一个链接，文件夹名用 `--name` 写。同一个会话 24 小时内发过同名文件，默认撤回旧版只留新版，两份都要留加 `--keep-old`。单个文件超过 30MB 自动传云盘、只给收件人开查看权限、发链接；别自己拆包或压画质，也别把那个链接转给别人（别人打不开，要给谁就再发一次）。要发一份带图的 Word：`make-docx` 先写好再 `send-file`（只在本机跑）。
 - 应用内加急 Odo 发出的一条：`urgent --message <om_…> --reason … [--user <open_id>]`（只在上班时间，一条一人一次）
 - 已经定下来的事：`decision list --who "名字 open_id 群chat_id"` 看；他定了、答了当场 `decision add --who … --topic 几个字 --text 以后照做的规则 --said "MM-DD HH:MM 谁：原话一句" [--source om_…] [--replaces 旧编号]`；不作数了 `decision drop <id> --reason …`；分类 `--kind once --todo <在办> | --kind rule [--about "…"] | --kind owner --about "事情"`，按事查分工 `decision list --kind owner --about <事情>`，改词 `decision edit <id> --about "…"`
-- 收账号密码、口令：`secret-card --to <本人 open_id> --key account|token --name "官网后台"` 发密码卡，本人在密码框里填；`--status` 看存没存（规矩见 `规矩与授权.md`「收账号密码、口令」）
+- 收账号密码、口令：`secret-card --to <本人 open_id> --key account|token --name "官网后台"` 发密码卡，本人在密码框里填；`--status` 看存没存（规矩见 `rules-and-permissions.md`「收账号密码、口令」）
 - 授权卡：命令自己会发；隔了半天要请他再点，`auth-card --to <open_id> --what "要办的事" --reason "这次为什么要"`
-- 建群：`chat-create --name … --member <open_id> [--member …] [--bot <智能体名字>] --flow …`，Odo 当群主，只拉点名的人（规矩见 `codex/群聊.md`「建群」）
-- 智能体：`chat-bots <群 chat_id>` 看群里有哪些智能体和 @ 它用的 id；`bot-search <名字、用途或主人>` 全公司找；`bot-line <名字或 cli_…> --for <让你问的同事> --flow …` 给出只有你和它的群；`roster list` 看谁登记了哪个智能体（做法见 `codex/群聊.md`「去问别的智能体」）
+- 建群：`chat-create --name … --member <open_id> [--member …] [--bot <智能体名字>] --flow …`，Odo 当群主，只拉点名的人（规矩见 `codex/group-chat.md`「建群」）
+- 智能体：`chat-bots <群 chat_id>` 看群里有哪些智能体和 @ 它用的 id；`bot-search <名字、用途或主人>` 全公司找；`bot-line <名字或 cli_…> --for <让你问的同事> --flow …` 给出只有你和它的群；`roster list` 看谁登记了哪个智能体（做法见 `codex/group-chat.md`「去问别的智能体」）
 - 休假：`leave status|set|clear --user <open_id>`（见在办分册「提的人休假」）；某天上不上班：`workday [日期]`
 
 **读消息、文件**
@@ -50,7 +50,7 @@
 **写飞书表格**（都以本人身份；改和删先发确认卡，本人点了才写；写完读回核对）
 - 只读多维表格：`bitable-read --user <他> --url <表链接> [--where 字段=值] [--schema]`
 - 改行 / 加行 / 删行：`bitable-update`、`bitable-add`（先查重）、`bitable-delete`（先读回原行）；结果用 `bitable-write <id>` 取。全部写对时原确认卡会原地变成「已改好 / 已加好」，不用再把命令返回的字段转述一遍。
-- **建表、改格子、标红、下拉、复制整张表、加列删列、视图、仪表盘：先看 `codex/手册/飞书表格.md`「先选命令」**，那里有一张表写清哪种事用哪条（`sheet-update`、`sheet-write`、`sheet-copy`、`base-build`、`lark run`……）、要不要他点确认。
+- **建表、改格子、标红、下拉、复制整张表、加列删列、视图、仪表盘：先看 `codex/handbook/feishu-tables.md`「先选命令」**，那里有一张表写清哪种事用哪条（`sheet-update`、`sheet-write`、`sheet-copy`、`base-build`、`lark run`……）、要不要他点确认。
 - **他要表里「某列改成 X 时自动做 Y」**，用他的身份建飞书自动化，不要每次替他手改：先 `bitable-read --schema` 核对字段名、选项写法一字不差，再 `bitable-workflows --user <他> --app …` 看有没有同样的；`bitable-workflow-create --user <他> --app … --file wf.json --describe "什么时候触发、做什么" --reason … --flow … --identity … --requested-by <名字>` 发确认卡，他点了才建。
   - 飞书只认「改成 B 时」，**不认「修改前是 A」**；要限定，就在条件里按这一行现在的值写（比如「日期还空着时才填」）。他的口径真的只能靠「之前是 A」区分时，跟他说清飞书做不到，换个说法让他定。
   - 建好、改好都会读回核对：条件读回少了一项，命令会直接关掉这条、结果是 failed，这时换写法重来，别当建成了。改已有的一条用 `bitable-workflow-update`（整条替换），停用用 `bitable-workflow-disable`，结果用 `bitable-workflow-status` 看。
@@ -80,4 +80,4 @@
 - **负责人是别人**（`--assignee` 填同事）：只在主人明确说了给谁建时才做。任务会推到对方的飞书，和发消息一样算对外说话。同事托你办的事，不替他建任务。
 - **能填的都填上**：标题写成要做的事（动词开头、一眼看懂）；描述写出处（哪次会、谁的原话、哪个编号）和现在的进度；有日期写开始和截止；能拆的拆成子任务（`--subtask`，一批用 `--file`）。日期、负责人拿不准就先问主人，别猜。
 - **建完核对**：命令输出每条的 guid 和链接，条数、子任务数对一下。主人在私聊里让你建的，建完在他那条消息上 `done`，不另发「已建好」；要他确认的再发一句。
-- 记一笔进 `codex/随手记.md`：建了哪几条、给谁、guid。
+- 记一笔进 `codex/notes.md`：建了哪几条、给谁、guid。

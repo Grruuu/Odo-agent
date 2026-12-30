@@ -27,9 +27,9 @@ class Classify(unittest.TestCase):
         self.assertNotEqual(ca.classify("sed -i '' s/a/b/ x.md")[0], "读文件 / 搜索")
 
     def test_allowed_write(self):
-        self.assertTrue(ca.allowed_write("/Users/x/Projects/Odo/codex/随手记.md"))
+        self.assertTrue(ca.allowed_write("/Users/x/Projects/Odo/codex/notes.md"))
         self.assertTrue(ca.allowed_write("/Users/x/Projects/Odo/codex/jobs/a.md"))
-        self.assertFalse(ca.allowed_write("/Users/x/Projects/Odo/codex/手册.md"))
+        self.assertFalse(ca.allowed_write("/Users/x/Projects/Odo/codex/handbook.md"))
         self.assertFalse(ca.allowed_write("/Users/x/Projects/Odo/odo/send.py"))
         self.assertFalse(ca.allowed_write("/Users/x/Projects/Odo/codex/在办.md"))  # 12-01 停用
         self.assertTrue(ca.allowed_write("/Users/x/Projects/OMS/README.md"))  # 只管 Odo 仓库
@@ -50,7 +50,7 @@ class Events(unittest.TestCase):
         now = time.time()
         ts = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(now - 60)) + ".000Z"
         items = [{"type": "CommandExecution", "command": ["/bin/zsh", "-lc", "ssh 服务端 uptime"], "cwd": "file:///x", "exit_code": 0},
-                 {"type": "FileChange", "changes": {"/a/Odo/codex/手册.md": {}}},
+                 {"type": "FileChange", "changes": {"/a/Odo/codex/handbook.md": {}}},
                  {"type": "McpToolCall", "server": "erp", "tool": "sku_get"}]
         with open(roll, "w") as f:
             for it in items:
@@ -67,9 +67,9 @@ class Events(unittest.TestCase):
         self.assertFalse(evs[1]["allowed"])
         md = ca.report(evs, 1)
         self.assertIn("连服务器 / 生产 | 1", md)
-        self.assertIn("手册.md", md)
-        self.assertIn("改仓库 | 1 | 1", md)  # 守卫规则：手册.md 越界且真改了
-        self.assertIn("手册.md", ca.leak_report(evs, 1))
+        self.assertIn("handbook.md", md)
+        self.assertIn("改仓库 | 1 | 1", md)  # 守卫规则：handbook.md 越界且真改了
+        self.assertIn("handbook.md", ca.leak_report(evs, 1))
 
 
 if __name__ == "__main__":

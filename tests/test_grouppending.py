@@ -27,7 +27,7 @@ def registry():
               "mentions": [OPERATOR], "called": "小唐", "not_from": [OPERATOR], "dm": OPERATOR,
               "text": "手工建?单|手动建?单|建单吧|建(一|个|张|下|一下|一张)*单|(下|补)(一|个|张|一张)单|(单|发|走).{0,6}快递|走快递",
               "not_text": "建好|已建|建完|建过|不用|不建|先别|先不|怎么建|建了[吗嘛没]|[?？]\\s*$",
-              "label": "让小唐手工建单", "duty": "临时单（手工建单、走快递）", "sop": "codex/sop草稿/每周发货.md「临时单」"}
+              "label": "让小唐手工建单", "duty": "临时单（手工建单、走快递）", "sop": "codex/sop-drafts/每周发货.md「临时单」"}
     return {
         Q: {"name": "项目群", "mention": "anyone", "rules": [
             {"id": "quote_file", "type": "fixed", "on": True, "from": [QUOTER], "msg_type": ["file"],
@@ -56,7 +56,7 @@ def registry():
                       "empty": "追踪编[号码][ \\t]*[:：][ \\t]*(未知|暂?无|待[^\\s]{0,4}|[-—]+)?[ \\t]*(?=\\n|$)",
                       "value": "(?<![0-9A-Z])(?=[0-9]*[A-Z])[0-9][0-9A-Z]{7}(?![0-9A-Z])"},
              "label": "群发帖里追踪编号还空着，没人补", "duty": "把群发帖里缺的追踪编号查出来，补在原帖下面",
-             "sop": "codex/群聊.md「群发帖缺追踪编号」"}]},
+             "sop": "codex/group-chat.md「群发帖缺追踪编号」"}]},
         OWNER_ONLY: {"name": "测试群", "mention": "owner", "rules": []},
     }
 
@@ -775,7 +775,7 @@ class GroupPendingTest(unittest.TestCase):
             items = json.loads(pending.main_json(mock.Mock(window_min=180, settle=20, include_owner=False)))
         self.assertEqual([i["reason"] for i in items], ["group"])
         prompt = codexreply.build_prompt(items[0])
-        self.assertIn("codex/群聊.md", prompt)
+        self.assertIn("codex/group-chat.md", prompt)
         self.assertIn("om_1", prompt)
         self.assertEqual(codexreply.thread_name("群聊", items[0]["name"]), "odo--群聊--办公室群")
 

@@ -2,7 +2,7 @@
 title: 发文件
 summary: 要给人发一个或好几个文件时用：几个就一个一条直接发，多的放云盘文件夹发一个链接，不打压缩包
 commands: send-file,send-image,make-docx
-files: codex/手册/查数与命令.md
+files: codex/handbook/data-and-commands.md
 ---
 - `send-file --attach 文件1 --attach 文件2`，或 `--attach 整个文件夹`：5 个以内一个一条，更多的自动进云盘文件夹、只给收件人看，`--name` 写文件夹名。
 - 重发改过的同名文件，旧版会自动撤回；两份都要留的加 `--keep-old`。

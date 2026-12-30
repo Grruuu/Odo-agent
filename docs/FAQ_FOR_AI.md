@@ -34,7 +34,7 @@ python3 -m odo secret-card --to <他的 open_id> --key account --name "官网后
 
 自带的两种只存、不试登录。想存之前先核对一遍，在 `KINDS` 里登记一种，写上 `check`。
 
-**看哪份代码**：`odo/secretcard.py`（发卡、收回调）、`odo/vault.py`（加密存取）、`odo/doctor.py` 的 `ensure_vault_key`；规矩在 `codex/手册/规矩与授权.md`「收账号密码、口令」。
+**看哪份代码**：`odo/secretcard.py`（发卡、收回调）、`odo/vault.py`（加密存取）、`odo/doctor.py` 的 `ensure_vault_key`；规矩在 `codex/handbook/rules-and-permissions.md`「收账号密码、口令」。
 
 **只装了 `persona/`**：规矩在 `replying.md`「收账号密码」，卡片结构在 `formats.md`「密码卡」。发卡、收回调、加密存要自己写，照上面两个文件搬。没接之前请同事直接把账号给主人，主人配好它接着办（`formats.md`「没有这样功能，换成什么」）。还在绕圈的，多半是旧版规则只写了「不许」：照 `persona/INSTALL_FOR_AI.md`「更新到最新」换一遍。
 
@@ -44,7 +44,7 @@ python3 -m odo secret-card --to <他的 open_id> --key account --name "官网后
 
 **Odo 怎么解**：靠的不是提示词，是每件没办完的事都记成一条「在办」，写明等谁、下次什么时候看。后台进程到点把它叫起来接着办，对方回了话也会叫起来。工作日下午再对一遍答应过的事，漏了的当天补上。
 
-**看哪份代码**：`odo/todos.py`（在办）、`odo/codexreply.py`（到点叫醒）、`odo/syswatch.py`（盯单子变化）、`codex/jobs/promise-sweep.md`（工作日对一遍）；规矩在 `codex/手册/在办能力与定时.md`。
+**看哪份代码**：`odo/todos.py`（在办）、`odo/codexreply.py`（到点叫醒）、`odo/syswatch.py`（盯单子变化）、`codex/jobs/promise-sweep.md`（工作日对一遍）；规矩在 `codex/handbook/todos-abilities-jobs.md`。
 
 **只装了 `persona/`**：没有这一半，规则写得再好也不会自己跟进。最少要补三样：一张表（什么事、替谁办、等谁、下次几点看），一个每分钟看一次表的定时进程，到点把这条和最近的对话交给模型接着办。没补之前，别让它说「有消息告诉你」。
 
@@ -60,7 +60,7 @@ python3 -m odo secret-card --to <他的 open_id> --key account --name "官网后
 2. 看发送函数前面有没有接检查，接了的有没有真的拦下过。
 3. 看样本是不是还是仓库里编的那些。换成你们同事平时真会说的话，像得最快。
 
-**看哪份代码**：`codex/语气.md`、`codex/说话样本.md`、`odo/style.py`、`odo/semantic.py`、`odo/think.py`；怎么调看 `docs/TUNE_TONE_FOR_AI.md`，改完跑 `python3 -m odo tone-check`。
+**看哪份代码**：`codex/tone.md`、`codex/wording-samples.md`、`odo/style.py`、`odo/semantic.py`、`odo/think.py`；怎么调看 `docs/TUNE_TONE_FOR_AI.md`，改完跑 `python3 -m odo tone-check`。
 
 **只装了 `persona/`**：照 `INSTALL_FOR_AI.md` 第 2 步把 `voice.md` 全文放进系统提示，第 4 步把 `tools/tone_lint.py` 接在发送函数前面，再用 `tools/eval.py` 跑一遍考题。只做了第一步的，多半就是卡在这里。
 
@@ -76,7 +76,7 @@ python3 -m odo secret-card --to <他的 open_id> --key account --name "官网后
 - 每个功能各要各的权限，加一个功能就要人再点一次
 - 新权限在开放平台开了，应用没重新发版
 
-**看哪份代码**：`odo/userauth.py`（发卡、存令牌、续期、接着办）、`python3 -m odo auth-card`（请他再点一次）；规矩在 `codex/手册/规矩与授权.md`「授权」。
+**看哪份代码**：`odo/userauth.py`（发卡、存令牌、续期、接着办）、`python3 -m odo auth-card`（请他再点一次）；规矩在 `codex/handbook/rules-and-permissions.md`「授权」。
 
 **只装了 `persona/`**：授权这块没有，照 `odo/userauth.py` 的做法写进自己的机器人。
 
@@ -90,7 +90,7 @@ python3 -m odo secret-card --to <他的 open_id> --key account --name "官网后
 - 改已经发出去的，先看他读没读：没读，直接编辑原消息；读了没回，撤回，把新版整条发一遍；他回过了，就不动，接着往下说
 - 替人问同一个人同一件事，他那边只留一条写全的
 
-**看哪份代码**：`odo/cardthread.py`（收进话题）、`odo/msginfo.py`（读没读）、`odo/onemessage.py`（只留一条）；规矩在 `codex/手册.md`「改已发的消息」。
+**看哪份代码**：`odo/cardthread.py`（收进话题）、`odo/msginfo.py`（读没读）、`odo/onemessage.py`（只留一条）；规矩在 `codex/handbook.md`「改已发的消息」。
 
 **只装了 `persona/`**：规则在 `formats.md`「收进话题」「发出去以后要改」。要接飞书的三个接口才做得到：查已读、编辑消息、撤回消息。
 
@@ -123,7 +123,7 @@ python3 -c "from odo import rulecard; print('\n'.join(rulecard.lines('reply')))"
 
 没生效的先看这两处：`python3 -m odo doctor` 里「表格的通用口子」是不是 ✓；机器人回的是「权限还没开通」的，照 `SETUP_FOR_AI.md`「表格的通用口子」开那一批权限。
 
-**看哪份代码**：`odo/larkrun.py`（通用口子：放开了哪些命令、哪些要确认）、`odo/basebuild.py`（搭表和仪表盘）、`odo/sheetupdate.py`（改格子）；规矩在 `codex/手册/飞书表格.md`。
+**看哪份代码**：`odo/larkrun.py`（通用口子：放开了哪些命令、哪些要确认）、`odo/basebuild.py`（搭表和仪表盘）、`odo/sheetupdate.py`（改格子）；规矩在 `codex/handbook/feishu-tables.md`。
 
 **只装了 `persona/`**：表格不归它管。自己接的时候守住三条就不容易出事：用提的人本人的身份；改和删先让他点；写完读回来再说办好了。
 

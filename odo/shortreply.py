@@ -102,7 +102,7 @@ def gate(a, text):
     if not once(f"short_reply:{a.to}", his[-1]["message_id"]):
         return
     _stop(a, text, f"先没发：他这次只说了 {k} 个字，这条有 {n} 个字。删一遍再发，能一段、{REPLY} 字以内说完就这么说"
-                   "（codex/语气.md「他说得短，你也说得短」）——\n"
+                   "（codex/tone.md「他说得短，你也说得短」）——\n"
                    "- 他没问的第二件、你怎么查的、没有新东西的收尾（「好了告诉你」）先去掉\n"
                    "- 要他动手的、坏消息、不说会误事的留着，单号和结果不能丢\n"
                    "删完还是要这么长，就直接再发一次，这句话不会再提醒。", f"short_reply: {k}/{n}")
@@ -127,6 +127,6 @@ def owner_gate(a, text):
     problems = style.check(text, intent=getattr(a, "intent", None))
     if not problems or not once("owner_style", run or f"{store.now() // 600}"):
         return
-    _stop(a, text, "先没发：这条发给" + botconfig.OWNER_NAME + "，读起来费劲（codex/语气.md「主动开口、或者换了件事，第一句先说是哪件事」）——\n- "
+    _stop(a, text, "先没发：这条发给" + botconfig.OWNER_NAME + "，读起来费劲（codex/tone.md「主动开口、或者换了件事，第一句先说是哪件事」）——\n- "
           + "\n- ".join(problems) + "\n顺手看一眼：只读第一句，他知不知道在说哪件事、要他做什么。改了再发；改不了就直接再发一次，这一轮不会再提醒。",
           "owner_style: " + str(len(problems)))

@@ -3,7 +3,7 @@
 某个群 / 私聊开了复核，代回 Codex（ODO_OWNER=codex）往那儿发的消息先压在这里，不发；
 复核的会话看过：对的放行，不对的改好再放行，不该发的撤掉。
 没人看时由另一个 Codex 对话代看（服务端叫不醒停着的 Claude 会话）：压了 CODEX_AFTER 秒还没人看，
-代回进程另起一条「odo--复核--…」对话照 codex/复核.md 看，没问题放行，有疑问 escalate 找主人。写这条的那个 Codex 自己不能放行（may_decide）。
+代回进程另起一条「odo--复核--…」对话照 codex/review.md 看，没问题放行，有疑问 escalate 找主人。写这条的那个 Codex 自己不能放行（may_decide）。
 30 分钟还没结论，兜底私聊主人（pending.check_overdue）。
 
     python3 -m odo review set oc_… [--by claude] [--hours 72] [--note …]    开复核

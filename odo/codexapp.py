@@ -357,7 +357,7 @@ def run_turn(prompt, codex, env, cwd, thread_id=None, name=None, model=None, eff
             common["model"] = model
         if SERVICE_TIER:
             common["serviceTier"] = SERVICE_TIER
-        if developer:  # 每一轮都带的开发者指令（语气核心 codex/语气.md）：比让它自己去读手册管用
+        if developer:  # 每一轮都带的开发者指令（语气核心 codex/tone.md）：比让它自己去读手册管用
             common["developerInstructions"] = developer
         if thread_id:
             try:

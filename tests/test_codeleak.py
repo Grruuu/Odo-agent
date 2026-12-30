@@ -36,7 +36,7 @@ class Base(unittest.TestCase):
         self.repo = os.path.join(self.tmp, "proj")
         os.makedirs(self.repo)
         self.put("proj/label.py", CODE)
-        self.put("proj/手册.md", "# 手册\n先查单再回话\n")
+        self.put("proj/handbook.md", "# 手册\n先查单再回话\n")
         self.put("proj/logo.png", b"\x89PNG\0\0")
         for cmd in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
             subprocess.run(["git", "-C", self.repo, *cmd], check=True, capture_output=True)
@@ -65,7 +65,7 @@ class Base(unittest.TestCase):
 class Files(Base):
     def test_repo_files_blocked_media_fine(self):
         self.assertIn("proj", self.file(f"{self.repo}/label.py"))
-        self.assertIn("proj", self.file(f"{self.repo}/手册.md"))
+        self.assertIn("proj", self.file(f"{self.repo}/handbook.md"))
         self.assertEqual(self.file(f"{self.repo}/logo.png"), "")
 
     def test_owner_gets_source(self):

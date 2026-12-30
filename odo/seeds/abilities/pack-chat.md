@@ -2,7 +2,7 @@
 title: 把聊天打包给他
 summary: 他要「把这个群的聊天记录、图片、文件打包给我」时用：包只发给他本人
 commands: chat-pack
-files: codex/手册/查数与命令.md,odo/chatpack.py
+files: codex/handbook/data-and-commands.md,odo/chatpack.py
 ---
 - 他点名了会话的，直接 `--chat oc_…`；他把聊天合并转发来的，用 `--from <转发那条>`，想要原图的那几条请他一起转发。
 - 返回 `no_auth`：不发授权卡、不催他，请他合并转发过来就行。

@@ -18,7 +18,7 @@ python3 -m odo digest --days 7 --summary     # 每人的会话数
 python3 -m odo digest --days 7 --person <人>  # 要细看时
 ```
 
-再看 `data/codex/runs.jsonl` 这 7 天的结果行（或 `python3 -m odo run list`）、`python3 -m odo todo list`（没闭环的在办）、`codex/随手记.md`、`codex/学到的.md` 这周新加的、`codex/sop草稿/` 和 `codex/jobs/` 这周新建的（`git log --since=7.days -- codex/`）。
+再看 `data/codex/runs.jsonl` 这 7 天的结果行（或 `python3 -m odo run list`）、`python3 -m odo todo list`（没闭环的在办）、`codex/notes.md`、`codex/learned.md` 这周新加的、`codex/sop-drafts/` 和 `codex/jobs/` 这周新建的（`git log --since=7.days -- codex/`）。
 
 再复看个人能力：`python3 -m odo ability list --scope person --json`。已确认、用了两周以上，或者这周别人也碰到同样的事，就挂建议 `python3 -m odo ability hint <编号> --scope global --why "…"`（只在某个接入系统里用的，`--scope` 写那个系统的 key），等主人 `ability promote` 或 `ability unhint`。被 unhint 过的不再挂（命令会拒），别人也碰到的共用步骤写进已有的公共能力（`ability improve`）。待本人确认超过一周还没问的，下次回他时问一句。
 - 「这周新沉淀的」先看周四 `knowledge-harvest` 存的那份（`python3 -m odo reports --job knowledge-harvest --limit 1`）：一句话说有几条候选等他定，不重抄候选内容。

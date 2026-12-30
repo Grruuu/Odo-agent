@@ -12,7 +12,7 @@ effort: high
 
 ## 1. 先看上周的
 
-`python3 -m odo reports --job knowledge-harvest --limit 1` 看上周报了什么。他收没收看 `codex/随手记.md`「沉淀候选」一节；主人说过「不收」的同类，这次别再报；已经落库的（手册、能力里能找到）跳过。
+`python3 -m odo reports --job knowledge-harvest --limit 1` 看上周报了什么。他收没收看 `codex/notes.md`「沉淀候选」一节；主人说过「不收」的同类，这次别再报；已经落库的（手册、能力里能找到）跳过。
 
 ## 2. 拿材料（只读）
 
@@ -24,7 +24,7 @@ python3 -m odo ability list --all                              # 能力和个人
 python3 -m odo digest --days 7 --summary                       # 这周谁跟 Odo 说过话
 ```
 
-再看：`codex/学到的.md` 里没标「已收」的；`codex/sop草稿/` 这周新建、改过的（`git log --since="7 days ago" -- codex/sop草稿`）。
+再看：`codex/learned.md` 里没标「已收」的；`codex/sop-drafts/` 这周新建、改过的（`git log --since="7 days ago" -- codex/sop-drafts`）。
 
 只看 `created_at` 在这 7 天里的条目；更早的只在要对照、去重时翻。
 

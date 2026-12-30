@@ -2,7 +2,7 @@
 title: 一批要点的确认卡
 summary: 同一件事有 3 张以上确认卡，或请他点一张之前发过的卡时用：收进一个话题，他回一句「都发」就一起办
 commands: confirm-all,send-note,usermail
-files: codex/手册/规矩与授权.md
+files: codex/handbook/rules-and-permissions.md
 ---
 - 满 3 张的，先 `send-note` 发一句说清是什么、一共几张，后面每张带 `--thread <那一句>`、`--total N`，卡都收在话题里。
 - 他看过以后说「都发」「都确认」：`confirm-all --user <他> --said <他那句> --thread <话题那一句>`。那句话要是他本人、在卡发出以后说的。他说停就 `--stop`。

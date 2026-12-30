@@ -2,7 +2,7 @@
 title: 搭多维表格和仪表盘
 summary: 他要「帮我建个表」「做个看板」「按月出柱状图」「格式跟这张一样」时用：先试建对数，再真建
 commands: base-build,bitable-read
-files: codex/手册/飞书表格.md,odo/basebuild.py
+files: codex/handbook/feishu-tables.md,odo/basebuild.py
 ---
 - 先对清三样：要看哪几个数、目标填在哪、实际从哪张表来。他已经有一份在填的，往里加，不另建。
 - 写 spec → `--dry-run` 看会加什么 → `--trial` 试建并把图上的数跟手算的对一遍 → 去掉 `--trial` 真建。没对过数不交。

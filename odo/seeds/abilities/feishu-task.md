@@ -2,7 +2,7 @@
 title: 建飞书任务
 summary: 主人要把待办、计划建成飞书任务时用：能填的都填上，建完核对条数
 commands: task-create
-files: codex/手册/查数与命令.md
+files: codex/handbook/data-and-commands.md
 ---
 - 只在主人让你建，或定时任务里写明要建时用。负责人是别人的，要主人明确说给谁。
 - 标题动词开头、一眼看懂；描述写出处和现在的进度；有日期的写截止；能拆的用 `--subtask`，一批用 `--file`。

@@ -15,7 +15,7 @@ BASELINE_FILE = os.path.join(os.path.dirname(__file__), "healthbaseline.json")
 WINDOW = 15
 MIN_ITEMS = 10
 WINDOW_SECS = 4 * 86400  # 够跨一个周末
-# 思考量倍数门槛，按校准数据定（见 docs/Codex智力监控.md）
+# 思考量倍数门槛，按校准数据定（见 docs/codex-health.md）
 RATIO_WARN, RATIO_BAD = 0.85, 0.75
 RATIO_HIGH_WARN, RATIO_HIGH_BAD = 1.3, 1.6
 P_WARN, P_BAD = 0.02, 0.002

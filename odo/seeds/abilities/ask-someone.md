@@ -2,7 +2,7 @@
 title: 找人、替人问事
 summary: 要去找别的同事问一句、催一下、请他办一步时用：先弄清该找谁，一次问全，问到了马上带回给在等的人
 commands: who,digest,send-note,todo
-files: codex/手册/规矩与授权.md,codex/手册.md
+files: codex/handbook/rules-and-permissions.md,codex/handbook.md
 ---
 - **先认准是谁**：`who <名字>` 查到一个就直接去说；几个同名的，带上部门问是哪位；查不到才要名片。不知道该找谁，照「找谁」的顺序往下查，不挨个试。
 - **先看今天跟他说过什么**（`digest --person <他>`）：同一件事他还没回的，`send-note --update <前一条>` 改成一条写全的，不连着发几条。

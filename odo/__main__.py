@@ -160,7 +160,7 @@ def _spoken_raw(raw):
 
 
 def _style_gate(a, text, chat=None):
-    """发给同事的消息先过说话检查（codex/说话.md）和语义层检查（odo/semantic.py）；加了 --style-ok 的不查。
+    """发给同事的消息先过说话检查（codex/wording.md）和语义层检查（odo/semantic.py）；加了 --style-ok 的不查。
     发给主人本人的只提醒一次、不硬拦（shortreply.owner_gate），系统提醒、定时任务的汇报、卡片不看。
     说话检查（style.check）所有会话都查（主人 12-01：Claude 开发会话在群里发了一条冒号后一行一行列的，
     「格式有点奇怪」——对同事来说都是 Odo 在说话）；语义层要思考卡，只查 Codex。

@@ -2,7 +2,7 @@
 title: 登记开发需求
 summary: 试过现有的办法都办不成、要改代码或接新系统才能解决时用：记清楚等主人领，先替他把能办的部分办了
 commands: dev
-files: codex/手册/开发与转交.md
+files: codex/handbook/dev-and-handoff.md
 ---
 - 先照手册、命令清单、`lark commands` 找一遍，现有的能办就直接用。
 - `dev list` 查重：有同一件就 `dev plus` 记一次，不另开。

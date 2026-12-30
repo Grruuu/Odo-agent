@@ -71,11 +71,11 @@ class ToneCacheTest(unittest.TestCase):
         self.assertEqual(len(self.calls), 2)
 
     def test_只有读过那个文件的才重跑(self):
-        self.disk = {"codex/群聊.md": "1", "codex/手册.md": "1"}
-        self.deps = {"甲": {"codex/群聊.md": "1"}, "乙": {"codex/手册.md": "1"}}
+        self.disk = {"codex/group-chat.md": "1", "codex/handbook.md": "1"}
+        self.deps = {"甲": {"codex/group-chat.md": "1"}, "乙": {"codex/handbook.md": "1"}}
         tonecheck.main(args())
         self.calls.clear()
-        self.disk["codex/群聊.md"] = "2"
+        self.disk["codex/group-chat.md"] = "2"
         tonecheck.main(args())
         self.assertEqual(self.calls, ["甲"])
 
@@ -108,27 +108,27 @@ class ToneCacheTest(unittest.TestCase):
 
     def test_fingerprint_ignores_notes_but_sees_handbook(self):
         root = tempfile.mkdtemp()
-        for sub in ("codex/回归", "codex/参考", "codex/图", ".agents/skills/odo-foo", "agents"):
+        for sub in ("codex/evals", "codex/参考", "codex/图", ".agents/skills/odo-foo", "agents"):
             os.makedirs(os.path.join(root, sub), exist_ok=True)
         def w(rel, text):
             with open(os.path.join(root, rel), "w", encoding="utf-8") as f:
                 f.write(text)
-        w("codex/手册.md", "a"); w("codex/语气.md", "a"); w("agents/reply.md", "a")
-        w("codex/随手记.md", "a"); w("codex/回归/语气.json", "[]")
-        w("codex/学到的.md", "a"); w("codex/经验.md", "a")
+        w("codex/handbook.md", "a"); w("codex/tone.md", "a"); w("agents/reply.md", "a")
+        w("codex/notes.md", "a"); w("codex/evals/tone.json", "[]")
+        w("codex/learned.md", "a"); w("codex/pitfalls.md", "a")
         w("codex/参考/模型额度.py", "a"); w("codex/图/demo.png", "a"); w("codex/.DS_Store", "a")
         w(".agents/skills/odo-foo/SKILL.md", "a")
         if True:
             a = tonecheck.fingerprint(root)
-            w("codex/随手记.md", "b"); w("codex/回归/语气.json", "[1]")
-            w("codex/学到的.md", "b"); w("codex/经验.md", "b")
+            w("codex/notes.md", "b"); w("codex/evals/tone.json", "[1]")
+            w("codex/learned.md", "b"); w("codex/pitfalls.md", "b")
             w("codex/参考/模型额度.py", "b"); w("codex/图/demo.png", "b"); w("codex/.DS_Store", "b")
             w(".agents/skills/odo-foo/SKILL.md", "b")
             self.assertEqual(a, tonecheck.fingerprint(root))
-            w("codex/手册.md", "b")
+            w("codex/handbook.md", "b")
             self.assertNotEqual(a, tonecheck.fingerprint(root))
             b = tonecheck.fingerprint(root)
-            w("codex/语气.md", "b")
+            w("codex/tone.md", "b")
             self.assertNotEqual(b, tonecheck.fingerprint(root))
 
 
@@ -137,7 +137,7 @@ class ReadsTest(unittest.TestCase):
 
     def setUp(self):
         self.root = os.path.realpath(tempfile.mkdtemp())
-        for rel in ("codex/说话样本.md", "codex/手册.md", "codex/手册/找谁.md", "codex/随手记.md", "odo/identity.py"):
+        for rel in ("codex/wording-samples.md", "codex/handbook.md", "codex/handbook/找谁.md", "codex/notes.md", "odo/identity.py"):
             os.makedirs(os.path.dirname(os.path.join(self.root, rel)), exist_ok=True)
             self.write(rel, "a")
 
@@ -149,31 +149,31 @@ class ReadsTest(unittest.TestCase):
         return tonecheck.reads_of([{"command": c, "cwd": self.root} for c in cmds], self.root)
 
     def test_认得出的(self):
-        self.assertEqual(self.reads("/bin/zsh -lc \"grep -nE '你是谁|自我介绍' codex/说话样本.md; head -70 odo/identity.py\""),
-                         {"codex/说话样本.md", "odo/identity.py"})
-        self.assertEqual(self.reads("rg -n '签收' codex/说话样本.md | head -12"), {"codex/说话样本.md"})
-        self.assertEqual(self.reads("cd codex && cat 手册.md"), {"codex/手册.md"})
-        self.assertEqual(self.reads("grep -rn 找谁 codex/手册"), {"codex/手册"})
+        self.assertEqual(self.reads("/bin/zsh -lc \"grep -nE '你是谁|自我介绍' codex/wording-samples.md; head -70 odo/identity.py\""),
+                         {"codex/wording-samples.md", "odo/identity.py"})
+        self.assertEqual(self.reads("rg -n '签收' codex/wording-samples.md | head -12"), {"codex/wording-samples.md"})
+        self.assertEqual(self.reads("cd codex && cat handbook.md"), {"codex/handbook.md"})
+        self.assertEqual(self.reads("grep -rn 找谁 codex/handbook"), {"codex/handbook"})
         self.assertEqual(self.reads("date"), set())
         self.assertEqual(self.reads(), set())
 
     def test_认不出的算全部(self):
-        for cmd in ("grep -n x codex/手册/*.md", "cat codex/{手册,说话样本}.md", "rg 签收", "cat 'codex/手册.md", "grep -rn x ."):
+        for cmd in ("grep -n x codex/handbook/*.md", "cat codex/{handbook,wording-samples}.md", "rg 签收", "cat 'codex/handbook.md", "grep -rn x ."):
             self.assertIn(tonecheck.ALL, self.reads(cmd), cmd)
 
     def test_目录里动了哪个都算变(self):
-        a = tonecheck.deps({"codex/手册"}, self.root)
-        self.write("codex/手册/找谁.md", "b")
-        self.assertNotEqual(a, tonecheck.deps({"codex/手册"}, self.root))
+        a = tonecheck.deps({"codex/handbook"}, self.root)
+        self.write("codex/handbook/找谁.md", "b")
+        self.assertNotEqual(a, tonecheck.deps({"codex/handbook"}, self.root))
 
     def test_随手记不算(self):
-        self.assertEqual(tonecheck.deps({"codex/随手记.md"}, self.root), {})
+        self.assertEqual(tonecheck.deps({"codex/notes.md"}, self.root), {})
 
     def test_跑的时候改过(self):
-        t = os.path.getmtime(os.path.join(self.root, "codex/手册.md"))
-        self.assertTrue(tonecheck._touched({"codex/手册.md"}, t - 1, self.root))
+        t = os.path.getmtime(os.path.join(self.root, "codex/handbook.md"))
+        self.assertTrue(tonecheck._touched({"codex/handbook.md"}, t - 1, self.root))
         self.assertTrue(tonecheck._touched({tonecheck.ALL}, t - 1, self.root))
-        self.assertFalse(tonecheck._touched({"codex/手册.md"}, t + 5, self.root))
+        self.assertFalse(tonecheck._touched({"codex/handbook.md"}, t + 5, self.root))
 
 
 class PoolTest(unittest.TestCase):

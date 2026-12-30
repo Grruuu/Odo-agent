@@ -2,7 +2,7 @@
 title: 在办跟进
 summary: 答应了要回头看、没当场办完的事，一件建一条：写清等谁、下次什么时候看、怎样算办完，到点自己回来接着办
 commands: todo
-files: codex/手册/在办能力与定时.md,odo/todos.py
+files: codex/handbook/todos-abilities-jobs.md,odo/todos.py
 ---
 - 说了「我去问问」「好了告诉你」，当轮就 `todo add`：谁提的、在等谁、下次几点看、怎样算办完。光嘴上答应，没有人会去办。
 - 有好几条路能办成同一件事，拆成子项，一条走不通换下一条。

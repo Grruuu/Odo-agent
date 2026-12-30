@@ -2,7 +2,7 @@
 title: 找资料
 summary: 有人问某份文档、制度、历史资料在哪，或问一件公司里写过的事怎么规定的时候用
 commands: knowledge,knowledge-read
-files: codex/手册/查数与命令.md,codex/手册/规矩与授权.md
+files: codex/handbook/data-and-commands.md,codex/handbook/rules-and-permissions.md
 ---
 - `knowledge --user <他> --query 短词 --query 另一个叫法 …`：词要短，同一样东西的几种叫法都试。
 - 用他本人的权限搜。他没授权过的，先看应用身份搜得到的，够答就不发授权卡。

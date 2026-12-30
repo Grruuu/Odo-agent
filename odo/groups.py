@@ -1,6 +1,6 @@
 """群登记表：每个群 Odo 听什么、谁说的算、办什么、在哪说，都在 groups.json。
 
-以前散在 grouppending.py 的五六个常量、codex/群聊.md 和各 SOP 里，加一种情况就多一个常量。现在分四类：
+以前散在 grouppending.py 的五六个常量、codex/group-chat.md 和各 SOP 里，加一种情况就多一个常量。现在分四类：
 
   A 被叫到   mention：anyone 谁 @Odo 都接，staff 只认公司同事（外部群），owner 只认主人；引用 Odo 的话一律接。没登记的群按 anyone（新拉进的群谁 @ 都接，sync 发现时私聊主人群名和 chat_id，要改再写进这里）。
              anyone 的群里别的智能体 @Odo 也接，没有同事说话时连着最多 3 次（grouppending._bot_round）；staff / owner 的不接

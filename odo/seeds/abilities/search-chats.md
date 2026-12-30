@@ -2,7 +2,7 @@
 title: 翻他的聊天记录
 summary: 他说「之前谁在群里说过」「帮我找那条消息」「看看我有没有漏回的」时用：以他本人身份搜，结果只给他
 commands: user-search,user-scan,digest
-files: codex/手册/查数与命令.md
+files: codex/handbook/data-and-commands.md
 ---
 - 找一条：`user-search --user <他> --query 关键词`，带命中前后几条。词换几种说法试，再按时间、按会话缩小。
 - 找漏掉的待办：`user-scan --user <他>`。结果里「漏了」「没读全」写明了哪里没读到，照实告诉他。

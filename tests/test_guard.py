@@ -67,13 +67,13 @@ class RepoWrites(unittest.TestCase):
     def test_outside_handbook_blocked(self):
         self.assertEqual(rule("cat >> codex/在办.md <<'EOF'\n## x\nEOF"), "改仓库")
         self.assertEqual(rule(f"echo hi > {REPO}/odo/send.py"), "改仓库")
-        self.assertEqual(rule("sed -i '' 's/a/b/' codex/手册.md"), "改仓库")
+        self.assertEqual(rule("sed -i '' 's/a/b/' codex/handbook.md"), "改仓库")
         self.assertEqual(rule("python3 -m odo digest --days 3 > us.json"), "改仓库")  # 临时文件放 /tmp
-        self.assertEqual(rule("python3 - <<'PY'\nopen('codex/手册.md','w').write('x')\nPY"), "改仓库")
+        self.assertEqual(rule("python3 - <<'PY'\nopen('codex/handbook.md','w').write('x')\nPY"), "改仓库")
 
     def test_allowed_and_elsewhere(self):
-        for c in ("cat >> codex/随手记.md <<'EOF'\nx\nEOF", "echo x >> codex/学到的.md", "echo x > codex/jobs/a.md",
-                  "echo x > codex/sop草稿/b.md", "python3 -m odo digest > data/codex/x.json",
+        for c in ("cat >> codex/notes.md <<'EOF'\nx\nEOF", "echo x >> codex/learned.md", "echo x > codex/jobs/a.md",
+                  "echo x > codex/sop-drafts/b.md", "python3 -m odo digest > data/codex/x.json",
                   "p=$(mktemp -d); python3 -m odo digest > \"$p/digest\"", "cd /tmp/x && cat > make.py <<'PY'\nprint(1)\nPY",
                   "python3 -c 'print(1 if a>b else 2)'", "mkdir -p -m 700 /private/tmp/x", "cmd 2>&1 | tail",
                   "printf '%s\\n' \"$x\" >> \"${CODEX_HOME:-$HOME/.codex}/automations/a/memory.md\"",
@@ -85,7 +85,7 @@ class RepoWrites(unittest.TestCase):
         patch = lambda p, body="+x": f"*** Begin Patch\n*** Add File: {p}\n{body}\n*** End Patch"
         self.assertEqual(g.check("apply_patch", {"command": patch(f"{REPO}/codex/在办.md")}, REPO)[0], "改仓库")
         self.assertEqual(g.check("apply_patch", {"command": patch("odo/x.py")}, REPO)[0], "改仓库")
-        self.assertIsNone(g.check("apply_patch", {"command": patch("codex/随手记.md")}, REPO))
+        self.assertIsNone(g.check("apply_patch", {"command": patch("codex/notes.md")}, REPO))
         self.assertIsNone(g.check("apply_patch", {"command": patch("/tmp/a.txt")}, REPO))
         self.assertEqual(g.check("apply_patch", {"command": patch("/tmp/a.py", "+from odo.userauth import valid_token")}, REPO)[0], "凭证")
 

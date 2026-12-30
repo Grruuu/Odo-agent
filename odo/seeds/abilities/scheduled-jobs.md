@@ -2,7 +2,7 @@
 title: 定时自己去做
 summary: 他要「每天早上帮我看一眼」「每周五提醒我」「下周二再问一次」时用：写成一份定时任务，到点自己跑
 commands: reports
-files: codex/手册/在办能力与定时.md,codex/jobs
+files: codex/handbook/todos-abilities-jobs.md,codex/jobs
 ---
 - 每次都一样、要长期跑的，写 `codex/jobs/<名字>.md`；只这一次的写 `once`；跟着某件事走的，用在办的下次时间，不建定时任务。
 - **一存就会跑**：新建先写 `enabled: false`，核完再打开，不然当天过点的会马上补跑。

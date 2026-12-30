@@ -2,7 +2,7 @@
 title: 订会、会议室
 summary: 他要约会议、找空会议室、换会议室、一次订几个会时用：先查空的，再出一张确认卡
 commands: meeting,who
-files: codex/手册/查数与命令.md
+files: codex/handbook/data-and-commands.md
 ---
 - 先 `meeting rooms` 看空的会议室（不用授权），`meeting list` 看他本人的日程有没有撞。
 - 订一个 `meeting book`，几个一起 `meeting book-many`，都只出一张卡，他点了才订、才通知参会人。

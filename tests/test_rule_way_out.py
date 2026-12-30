@@ -32,7 +32,7 @@ class WayOut(unittest.TestCase):
 
     def test_fallback_does_not_bypass_permission(self):
         """换条路不包括权限、审批、守卫拦下的"""
-        self.assertIn("权限、审批、守卫拦下的不找别的路", read(ROOT, "codex", "手册.md"))
+        self.assertIn("权限、审批、守卫拦下的不找别的路", read(ROOT, "codex", "handbook.md"))
         self.assertIn("权限、审批、安全挡住的不找别的路", read(SKILL, "voice.md"))
 
     def test_persona_replacements(self):

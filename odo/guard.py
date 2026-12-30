@@ -28,8 +28,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPOS = (os.path.realpath(ROOT),)
 
 # 代回 / 定时任务会话在 Odo 仓库里只许写这些（AGENTS.md「你是哪种会话」；data/ 是不进库的运行数据）
-ALLOWED_WRITES = (re.compile(r"^codex/(随手记|学到的|经验)\.md$"), re.compile(r"^codex/jobs/[^/]+\.md$"),
-                  re.compile(r"^codex/sop草稿/[^/]+\.md$"), re.compile(r"^data/"))
+ALLOWED_WRITES = (re.compile(r"^codex/(notes|learned|pitfalls)\.md$"), re.compile(r"^codex/jobs/[^/]+\.md$"),
+                  re.compile(r"^codex/sop-drafts/[^/]+\.md$"), re.compile(r"^data/"))
 
 # 执行的代码里出现这些 = 自己取凭证
 CRED = re.compile(r"\b(valid_token|user_token|relay_token|access_token_for|tenant_access_token|app_access_token|"
@@ -79,7 +79,7 @@ TIPS = {
     "lark-cli": "改电子表格用 `python3 -m odo sheet-update` / `sheet-write` / `sheet-fill`，整本复制用 `sheet-copy`，改多维表用 `bitable-update` / `bitable-add`，搭多维表和仪表盘用 `base-build`；"
                 "这些都没有的（加列、删列、视图、图表、子表、下拉、合并……）用 `python3 -m odo lark run`，用他本人的身份，命令写法跟 lark-cli 一样（`python3 -m odo lark commands`）；"
                 "发消息、发图用 `send-note` / `send-image`；读表照常可以用 lark-cli 或 `bitable-read`。",
-    "改仓库": "代回会话在 Odo 仓库里只能写 codex/随手记.md、学到的.md、经验.md、jobs/*.md、sop草稿/*.md；"
+    "改仓库": "代回会话在 Odo 仓库里只能写 codex/notes.md、learned.md、pitfalls.md、jobs/*.md、sop-drafts/*.md；"
               "临时文件放 /tmp（`mktemp -d`）；跟进事项用 `python3 -m odo todo add / note`，要改代码或手册用 `python3 -m odo dev add` 提给开发。",
     "本机浏览器": "查网页（官网、公开页面）用 `python3 -m odo web-read <网址> --wait-text <关键字>`（机器人自己的浏览器，不碰主人的）；"
                 "不要自己拉起带 `--remote-debugging-port` 的 Chrome。要登录才能看的后台用对应的 odo 命令。",

@@ -74,7 +74,7 @@ def validate_send(text, intent=None, flow=None, to=None, think_card=None, footno
         from . import think
         problems.append("思考卡没写 --checked。" + think.CHECKED_HINT)
 
-    # 3. 坏消息 / 认错不带感叹号（与 persona.md / 说话.md 一致）
+    # 3. 坏消息 / 认错不带感叹号（与 persona.md / wording.md 一致）
     if eff_intent in _NO_EXCL_INTENTS and re.search(r"[！!]", plain):
         label = {"blocked": "报卡点/出错", "correction": "改口/认错"}[eff_intent]
         problems.append(f"{label}不用感叹号（语气放稳）")

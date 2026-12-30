@@ -1,6 +1,6 @@
 """续接不重复灌同一份东西。
 
-12-02 统计：群聊续接每轮重读 22KB 群聊.md（一天 70 次）、复核续接每轮重读复核.md、私聊续接每轮重贴整张能力清单、
+12-02 统计：群聊续接每轮重读 22KB group-chat.md（一天 70 次）、复核续接每轮重读 review.md、私聊续接每轮重贴整张能力清单、
 合并在办把同一段规矩贴 N 遍。这些读进来就留在对话里，后面每次调模型都再带一遍。
 改法：没改就说不用重读，改了只贴改动；全新的对话照样给全。
 """
@@ -23,13 +23,13 @@ class DocDeltaTest(unittest.TestCase):
     def test_any_file(self):
         root = tempfile.mkdtemp()
         os.makedirs(os.path.join(root, "codex"))
-        p = os.path.join(root, "codex", "群聊.md")
+        p = os.path.join(root, "codex", "group-chat.md")
         open(p, "w").write("一\n二\n")
-        r1 = cr.doc_rev("codex/群聊.md", root)
-        self.assertIn("不用重读", cr.doc_delta("codex/群聊.md", r1, root)[0])
-        self.assertIn("先重读 codex/群聊.md", cr.doc_delta("codex/群聊.md", None, root)[0])
+        r1 = cr.doc_rev("codex/group-chat.md", root)
+        self.assertIn("不用重读", cr.doc_delta("codex/group-chat.md", r1, root)[0])
+        self.assertIn("先重读 codex/group-chat.md", cr.doc_delta("codex/group-chat.md", None, root)[0])
         open(p, "w").write("一\n二改了\n")
-        d = cr.doc_delta("codex/群聊.md", r1, root)
+        d = cr.doc_delta("codex/group-chat.md", r1, root)
         self.assertIn("只改了", d[0])
         self.assertIn("+二改了", d[1])
         # 别的系统仓库的手册是绝对路径
@@ -122,17 +122,17 @@ class GroupPromptTest(unittest.TestCase):
         it = dict(self.item, _docs_prev={cr.GROUP_DOC: rev})
         p = cr.build_group_prompt(it, resumed=True)
         self.assertIn("没改，不用重读", p)
-        self.assertNotIn("先重读 codex/群聊.md", p)
+        self.assertNotIn("先重读 codex/group-chat.md", p)
         self.assertEqual(it["_docs_cur"][cr.GROUP_DOC], rev)
 
     def test_resumed_unknown_rereads(self):
         p = cr.build_group_prompt(dict(self.item), resumed=True)
-        self.assertIn("先重读 codex/群聊.md", p)
+        self.assertIn("先重读 codex/group-chat.md", p)
 
     def test_first_round_records_version(self):
         it = dict(self.item)
         p = cr.build_group_prompt(it)
-        self.assertIn("按 codex/群聊.md 办", p)
+        self.assertIn("按 codex/group-chat.md 办", p)
         self.assertEqual(it["_docs_cur"][cr.GROUP_DOC], cr.doc_rev(cr.GROUP_DOC))
 
 
@@ -146,8 +146,8 @@ class ReviewPromptTest(unittest.TestCase):
         same = cr.build_review_prompt(self.h, True, {cr.REVIEW_DOC: cr.doc_rev(cr.REVIEW_DOC)})
         self.assertIn("不用重读", same)
         self.assertIn("别拿上一条的结论套这一条", same)
-        self.assertIn("先重读 codex/复核.md", cr.build_review_prompt(self.h, True, {}))
-        self.assertIn("先读 codex/复核.md", cr.build_review_prompt(self.h))
+        self.assertIn("先重读 codex/review.md", cr.build_review_prompt(self.h, True, {}))
+        self.assertIn("先读 codex/review.md", cr.build_review_prompt(self.h))
 
 
 class AbilitiesTest(unittest.TestCase):
@@ -208,7 +208,7 @@ class HandleStateTest(unittest.TestCase):
     def test_failed_round_rereads_next_time(self):
         st = {"chats": {self.G: {"session": "t1", "via": "app", "docs": None}}, "handled": {}, "retry": {}}
         seen = self.run_handle(st, [(0, "t1", "结果：已回复｜办完")])
-        self.assertIn("先重读 codex/群聊.md", seen[0][0])
+        self.assertIn("先重读 codex/group-chat.md", seen[0][0])
 
     def test_occupied_thread_gets_full_prompt(self):
         """续接不上（code 2）另开一条：全新的对话给全文，不说「不用重读」"""
@@ -217,7 +217,7 @@ class HandleStateTest(unittest.TestCase):
         seen = self.run_handle(st, [(2, None, "占着"), (0, "t2", "结果：已回复｜办完")])
         self.assertIn("不用重读", seen[0][0])
         self.assertIsNone(seen[1][1])
-        self.assertIn("按 codex/群聊.md 办", seen[1][0])
+        self.assertIn("按 codex/group-chat.md 办", seen[1][0])
         self.assertNotIn("不用重读", seen[1][0])
 
 

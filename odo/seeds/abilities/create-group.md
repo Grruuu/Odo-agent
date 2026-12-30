@@ -2,7 +2,7 @@
 title: 建群
 summary: 同事要「拉个群」时用：核清成员就直接建，只拉点名的人
 commands: chat-create,chat-rename,chat-avatar,who
-files: codex/群聊.md
+files: codex/group-chat.md
 ---
 - `chat-create --name … --member <open_id> …`：只拉他点了名的人和他自己，没点名的不拉，也不顺手把主人拉进去。
 - 同名、认不出是哪位的，只问要建群的人。
